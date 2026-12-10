@@ -71,6 +71,22 @@ class A2UIMessageSnapshotTest {
     }
 
     @Test
+    fun explicitStyleSetPreservesAllMembersWithoutIterationOrderDrift() {
+        val first = A2UIMessage(
+            A2UIMessageType.CREATE_COMPONENT,
+            "surface",
+            props = mapOf("__explicitStyleKeys" to linkedSetOf("width", "color")),
+        )
+        val reordered = first.copy(props = mapOf("__explicitStyleKeys" to linkedSetOf("color", "width")))
+        val changed = first.copy(props = mapOf("__explicitStyleKeys" to setOf("color")))
+        assertEquals(snapshot(first), snapshot(reordered))
+        assertNotEquals(snapshot(first), snapshot(changed))
+        assertNotEquals(snapshot(first), snapshot(first.copy(props = emptyMap())))
+        assertEquals(data(listOf("color", "width")), data(linkedSetOf("width", "color")))
+        assertFailsWith<IllegalStateException> { data(setOf(1)) }
+    }
+
+    @Test
     fun doublePrecisionAndFloatSignAreNotLost() {
         assertNotEquals(data(1.0000000001), data(1.0000000002))
         assertNotEquals(data(16777216.0), data(16777217.0))

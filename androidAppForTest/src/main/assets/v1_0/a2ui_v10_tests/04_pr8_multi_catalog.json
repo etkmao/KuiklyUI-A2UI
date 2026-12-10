@@ -40,7 +40,7 @@
             "component": "MyA2UIView",
             "@catalogId": "custom_components_catalog_v1_0.json",
             "text": "Explicit custom component catalog",
-            "textColor": "#6200EE"
+            "textColor": "basic_text_brand"
           },
           {
             "id": "web_embed",

@@ -14,10 +14,10 @@
             "type": "pie",
             "title": "销售占比",
             "chartData": [
-              { "label": "电子产品", "value": 42, "color": "#3A6DF0" },
-              { "label": "服装", "value": 26, "color": "#7A3FD8" },
-              { "label": "食品", "value": 18, "color": "#F2994A" },
-              { "label": "家居", "value": 14, "color": "#27AE60" }
+              { "label": "电子产品", "value": 42, "color": "chart_series_1" },
+              { "label": "服装", "value": 26, "color": "chart_series_2" },
+              { "label": "食品", "value": 18, "color": "chart_series_3" },
+              { "label": "家居", "value": 14, "color": "chart_series_4" }
             ],
             "options": {
               "showLegend": true,
@@ -38,8 +38,8 @@
             "styles": {
               "borderRadius": 12,
               "padding": 12,
-              "backgroundColor": "#FFFFFF",
-              "boxShadow": { "offsetX": 0, "offsetY": 2, "radius": 8, "color": "#1A000000" }
+              "backgroundColor": "basic_container_primary",
+              "boxShadow": { "offsetX": 0, "offsetY": 2, "radius": 8, "color": "card_shadow" }
             }
           },
           {
@@ -59,13 +59,13 @@
             "component": "Text",
             "text": "各品类销售占比",
             "variant": "caption",
-            "styles": { "fontSize": 13, "color": "#6B7280", "marginTop": 4, "marginBottom": 12 }
+            "styles": { "fontSize": 13, "color": "basic_text_secondary", "marginTop": 4, "marginBottom": 12 }
           },
           {
             "id": "title",
             "component": "Text",
             "text": "饼图示例",
-            "styles": { "fontSize": 20, "fontWeight": "bold", "color": "#1F2937" }
+            "styles": { "fontSize": 20, "fontWeight": "bold", "color": "basic_text_primary" }
           }
         ],
         "dataModel": {}

@@ -43,9 +43,8 @@
         },
         "textColor": {
           "type": "string",
-          "description": "The color of the text. Format: CSS hex color code (e.g., '#6200EE', '#333333').",
-          "pattern": "^#[0-9a-fA-F]{3,8}$",
-          "default": "#333333"
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Color design token name in snake_case; resolved by the surface theme. Literal color values are forbidden."
         }
       },
       "description": "A simple custom view that displays text with a configurable color. Registered via registerCustomRenderView on the client side.",
@@ -84,5 +83,5 @@
   "description": "A2UI 1.0 custom component leaf catalog: A2UIWeb and MyA2UIView. Basic components and functions are not included.",
   "catalogId": "custom_components_catalog_v1_0.json",
   "protocolVersion": "1.0",
-  "instructions": "Use a basic catalog as the surface default. Select this catalog on A2UIWeb and MyA2UIView with @catalogId."
+  "instructions": "Use a basic catalog as the surface default. Select this catalog on A2UIWeb and MyA2UIView with @catalogId.\n\nAll color fields use snake_case design token names matching ^[a-z][a-z0-9_]*$, including styles, gradient colorStops, shadows, borders, Chart colors and Table options. Never emit literal color values (hex, RGB, ARGB or CSS colors) in A2UI cards. Concrete values belong only in design token configuration. Tokens are not an enum: surfaces may define their own names. Use structured backgroundLinearGradient, boxShadow and textShadow objects; border accepts {width, style, color} or a token shorthand such as '1 solid components_button_gray_border'."
 }

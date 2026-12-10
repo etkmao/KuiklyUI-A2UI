@@ -95,6 +95,11 @@ public final class A2UIBridgeModuleHelper: NSObject {
             preferredStyle: .actionSheet
         )
         let picker = UIDatePicker()
+        if let mode = config["colorMode"] as? String, mode == "light" || mode == "dark" {
+            let style: UIUserInterfaceStyle = mode == "dark" ? .dark : .light
+            alert.overrideUserInterfaceStyle = style
+            picker.overrideUserInterfaceStyle = style
+        }
         picker.datePickerMode = pickerMode
         picker.date = initialDate
         if let minDate = minimumDate { picker.minimumDate = minDate }

@@ -1,6 +1,6 @@
 {
   "name": "非法值 · 空字符串应被拒绝",
-  "description": "theme.primaryColor='' 空字符串不匹配 ^#[0-9a-fA-F]{6}$，应被拒绝并回退默认 #00BFFF。用于验证边界输入不会导致空色/透明色。",
+  "description": "theme.primaryColor='' 为空字符串，不符合 ^[a-z][a-z0-9_]*$，应作为非法颜色 token 被拒绝，不得静默渲染为空色或透明色。",
   "messages": [
     {
       "version": "v0.9",
@@ -26,11 +26,11 @@
           {
             "id": "hint",
             "component": "Text",
-            "text": "theme.primaryColor='' 是空字符串。引擎应回退默认 #00BFFF（浅蓝），下方按钮应为浅蓝而非透明/黑色。",
+            "text": "theme.primaryColor='' 是空字符串，不是颜色 token。应拒绝该值，不得静默渲染为透明或任意默认颜色。",
             "variant": "caption"
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（应显示默认浅蓝 #00BFFF）" }
+          { "id": "btn_lbl", "component": "Text", "text": "非法 token 应被拒绝" }
         ]
       }
     }

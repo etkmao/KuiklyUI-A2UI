@@ -22,7 +22,7 @@
             "id": "myView",
             "component": "MyA2UIView",
             "text": "Hello from MyA2UIView! 🎉",
-            "textColor": "#6200EE"
+            "textColor": "basic_text_brand"
           }
         ]
       }

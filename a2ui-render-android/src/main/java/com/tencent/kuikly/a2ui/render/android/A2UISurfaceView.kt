@@ -99,6 +99,30 @@ interface A2UISurfaceViewListener {
     fun onOpenUrl(url: String) {}
 }
 
+object A2UITheme {
+    var onError: (String) -> Unit = { android.util.Log.e("A2UITheme", it) }
+
+    @JvmStatic
+    fun setDefaultTheme(designTokensJson: String) = dispatch(A2UIKotlinMethod.SET_DEFAULT_THEME, designTokensJson)
+
+    @JvmStatic
+    fun setColorMode(mode: String) {
+        require(mode == "light" || mode == "dark") { "Color mode must be 'light' or 'dark'" }
+        dispatch(A2UIKotlinMethod.SET_COLOR_MODE, mode)
+    }
+
+    private fun dispatch(method: Int, payload: String) {
+        KuiklyRenderCoreContextScheduler.scheduleTask {
+            try {
+                com.tencent.kuikly.a2ui.bridge.A2UIBridgeManager.callKotlinMethod(method, null, payload, null)
+            } catch (error: Exception) {
+                val message = error.message ?: "Invalid theme"
+                android.os.Handler(android.os.Looper.getMainLooper()).post { onError(message) }
+            }
+        }
+    }
+}
+
 /**
  * Android A2UI Surface View.
  * This is the main entry point for embedding A2UI rendered content in an Android application.
@@ -745,6 +769,40 @@ class A2UISurfaceView @JvmOverloads constructor(
 
     // region A2UI public API
 
+    private val pendingThemeCommands = mutableListOf<Pair<Int, String?>>()
+
+    fun setTheme(designTokensJson: String) {
+        org.json.JSONObject(designTokensJson)
+        if (coreEntry == null) {
+            pendingThemeCommands.add(A2UIKotlinMethod.SET_THEME to designTokensJson)
+        } else {
+            dispatchThemeEvent(A2UIKotlinMethod.SET_THEME, designTokensJson)
+        }
+    }
+
+    fun clearTheme() {
+        if (coreEntry == null) {
+            pendingThemeCommands.clear()
+            pendingThemeCommands.add(A2UIKotlinMethod.CLEAR_THEME to null)
+        } else {
+            dispatchThemeEvent(A2UIKotlinMethod.CLEAR_THEME, null)
+        }
+    }
+
+    fun setColorMode(mode: String) = A2UITheme.setColorMode(mode)
+
+    private fun dispatchThemeEvent(method: Int, payload: String?) {
+        val entry = coreEntry ?: return
+        KuiklyRenderCoreContextScheduler.scheduleTask {
+            if (coreEntry !== entry) return@scheduleTask
+            try {
+                entry.callKotlinMethod(method, instanceId, payload, null)
+            } catch (error: Exception) {
+                mainHandler.post { surfaceListener?.onError(error.message ?: "Invalid theme") }
+            }
+        }
+    }
+
     private fun dispatchCatalogEvent(method: Int, payload: String) {
         val entry = coreEntry ?: return
         KuiklyRenderCoreContextScheduler.scheduleTask {
@@ -819,10 +877,15 @@ class A2UISurfaceView @JvmOverloads constructor(
         // (e.g. Modal/KRModalView) can size their Kuikly flex frame to the whole screen
         // rather than the self-sizing card. The surface itself stays content-driven.
         val effectiveConfig = injectDeviceSize(configJson)
+        val initialThemeCommands = pendingThemeCommands.toList()
+        pendingThemeCommands.clear()
 
         // Initialize the Kotlin A2UI instance on context thread
         KuiklyRenderCoreContextScheduler.scheduleTask {
             entry.callKotlinMethod(A2UIKotlinMethod.INIT, instanceId, effectiveConfig, null)
+            for ((method, payload) in initialThemeCommands) {
+                entry.callKotlinMethod(method, instanceId, payload, null)
+            }
             for (binding in catalogViewBindings.values) {
                 entry.callKotlinMethod(A2UIKotlinMethod.REGISTER_CATALOG_VIEW, instanceId, binding, null)
             }
@@ -1233,6 +1296,7 @@ class A2UISurfaceView @JvmOverloads constructor(
                         // Fatal exception from Core - log it
                         val message = arg1 as? String ?: "unknown"
                         println("[A2UI] FATAL: $message")
+                        mainHandler.post { surfaceListener?.onError(message) }
                     }
                     A2UINativeMethod.CALL_TDF_MODULE_METHOD -> {
                         // TDF module method calls - not yet supported in A2UI demo

@@ -8,7 +8,7 @@
         "surfaceId": "theme-agent-3",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#009688",
+          "primaryColor": "basic_function_green",
           "iconUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
           "agentDisplayName": "Data URI Icon Agent"
         }
@@ -43,7 +43,7 @@
             "text": { "path": "/mirror/agentDisplayName" }
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（背景应为青 #009688）" }
+          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（独立 components_button_primary）" }
         ]
       }
     },

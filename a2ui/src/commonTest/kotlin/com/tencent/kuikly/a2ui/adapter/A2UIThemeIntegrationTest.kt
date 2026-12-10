@@ -1,0 +1,196 @@
+package com.tencent.kuikly.a2ui.adapter
+
+import com.tencent.kuikly.a2ui.capability.KUIKLY_BASIC_CATALOG_ID
+import com.tencent.kuikly.a2ui.protocol.A2UIMessage
+import com.tencent.kuikly.a2ui.protocol.A2UIMessageType
+import com.tencent.kuikly.a2ui.protocol.A2UIProtocolVersion
+import com.tencent.kuikly.a2ui.theme.A2UITheme
+import com.tencent.kuikly.a2ui.theme.A2UIThemeDefaults
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class A2UIThemeIntegrationTest {
+    @AfterTest
+    fun restoreDefaults() {
+        A2UITheme.setDefaultTheme(A2UIThemeDefaults.JSON)
+        A2UITheme.setColorMode("light")
+    }
+
+    private fun adapter(): A2UIProtocolAdapter = A2UIProtocolAdapter().apply {
+        setExpectedProtocolVersion(A2UIProtocolVersion.V1_0)
+        strictV10 = true
+    }
+
+    private fun create(adapter: A2UIProtocolAdapter, components: List<Map<String, Any?>>, data: Map<String, Any?> = emptyMap()): List<A2UIMessage> =
+        adapter.convertMessage(mapOf("version" to "1.0", "createSurface" to mapOf(
+            "surfaceId" to "theme-surface", "catalogId" to KUIKLY_BASIC_CATALOG_ID,
+            "components" to components, "dataModel" to data,
+        )))
+
+    private fun color(token: String): String = A2UIColorSupport.hexToKuiklyColor(A2UITheme.globalResolver.color(token))
+
+    @Test
+    fun originalCardShapeFieldsDriveTheProjectedProperties() {
+        val adapter = adapter()
+        adapter.setTheme("""{"shape":{"cardCornerRadius":23,"cardPadding":7,"cardContentSpacing":5,"cardBorderWidth":2,"cardShadowOpacityLight":0}}""")
+        val messages = create(adapter, listOf(
+            mapOf("id" to "root", "component" to "Card", "child" to "title"),
+            mapOf("id" to "title", "component" to "Text", "text" to "Card"),
+        ))
+        val card = messages.first { it.type == A2UIMessageType.CREATE_COMPONENT && it.viewName == "KRView" }.props.orEmpty()
+        assertEquals(23f, card["borderRadius"].toString().toFloat())
+        assertEquals(7f, (card["padding"] as Number).toFloat())
+        assertEquals(5f, (card["gap"] as Number).toFloat())
+        assertTrue(card["border"].toString().startsWith("2"))
+        assertEquals(5, adapter.theme.overrideCount)
+    }
+
+    @Test
+    fun colorModeRefreshUpdatesExistingTagsWithoutChangingInputOrActions() {
+        val adapter = adapter()
+        adapter.setTheme("""{"colors":{"basic_text_primary":{"light":"#112233","dark":"#445566"}}}""")
+        val initial = create(adapter, listOf(
+            mapOf("id" to "root", "component" to "Column", "children" to listOf("text", "input", "button")),
+            mapOf("id" to "text", "component" to "Text", "text" to "Title"),
+            mapOf("id" to "input", "component" to "TextField", "label" to "Name", "value" to mapOf("@path" to "/name")),
+            mapOf("id" to "button", "component" to "Button", "child" to "button-title", "variant" to "primary",
+                "action" to mapOf("event" to mapOf("name" to "submit"))),
+            mapOf("id" to "button-title", "component" to "Text", "text" to "Submit"),
+        ), mapOf("name" to "Typed name"))
+        val text = initial.first { it.type == A2UIMessageType.CREATE_COMPONENT && it.props?.get("text") == "Title" }
+        val originalTags = initial.filter { it.type == A2UIMessageType.CREATE_COMPONENT }.map { it.tag }.toSet()
+        val data = adapter.getDataModelSnapshot()
+        val actions = adapter.getActionTags()
+        A2UITheme.setColorMode("dark")
+        val updates = adapter.refreshTheme()
+        assertTrue(updates.isNotEmpty())
+        assertTrue(updates.all { it.type == A2UIMessageType.UPDATE_COMPONENT && it.tag in originalTags })
+        assertEquals(A2UIColorSupport.hexToKuiklyColor("#445566"), updates.first { it.tag == text.tag }.props?.get("color"))
+        assertTrue(updates.all { it.props?.containsKey("text") != true && it.props?.containsKey("value") != true })
+        assertEquals(data, adapter.getDataModelSnapshot())
+        assertEquals(actions, adapter.getActionTags())
+        A2UITheme.setColorMode("light")
+        assertEquals(A2UIColorSupport.hexToKuiklyColor("#112233"), adapter.refreshTheme().first { it.tag == text.tag }.props?.get("color"))
+    }
+
+    @Test
+    fun explicitColorTokenHasPriorityOverTheTypographyColor() {
+        val adapter = adapter()
+        val messages = create(adapter, listOf(mapOf(
+            "id" to "root", "component" to "Text", "text" to "Error", "styles" to mapOf("color" to "basic_function_red"),
+        )))
+        val text = messages.first { it.type == A2UIMessageType.CREATE_COMPONENT }
+        assertEquals(color("basic_function_red"), text.props?.get("color"))
+        val updates = adapter.setTheme("""{"typography":{"body":{"color":"basic_text_link"}}}""")
+        assertEquals(color("basic_function_red"), updates.first { it.tag == text.tag }.props?.get("color"))
+    }
+
+    @Test
+    fun disabledButtonsUseTheConfiguredOpacityAndStayDisabledOnRefresh() {
+        val adapter = adapter()
+        adapter.setTheme("""{"shape":{"buttonDisabledOpacity":0.25}}""")
+        val created = create(adapter, listOf(
+            mapOf("id" to "root", "component" to "Button", "child" to "title", "variant" to "primary",
+                "action" to mapOf("event" to mapOf("name" to "submit")),
+                "checks" to listOf(mapOf("condition" to mapOf("@call" to "required", "args" to mapOf("value" to mapOf("@path" to "/name"))), "message" to "Name is required"))),
+            mapOf("id" to "title", "component" to "Text", "text" to "Submit"),
+        ), mapOf("name" to ""))
+        val button = created.first { it.type == A2UIMessageType.CREATE_COMPONENT && it.props?.get("touchEnable") == 0 }
+        assertEquals(0.25f, (button.props?.get("opacity") as Number).toFloat())
+        val data = adapter.getDataModelSnapshot()
+        val refreshed = adapter.setTheme("""{"shape":{"buttonDisabledOpacity":0.6}}""").first { it.tag == button.tag }
+        assertEquals(0.6f, (refreshed.props?.get("opacity") as Number).toFloat())
+        assertTrue(refreshed.props?.get("__disabled") == true)
+        assertEquals(data, adapter.getDataModelSnapshot())
+    }
+
+    @Test
+    fun authorHexAndUnknownTokensProduceDiagnostics() {
+        for (invalid in listOf<Any>("#FFFFFF", "4294967295", 4294967295L, "red", "unknown_color_token")) {
+            val adapter = adapter()
+            val errors = mutableListOf<Map<String, Any?>>()
+            adapter.onProtocolError = { errors.add(it) }
+            create(adapter, listOf(mapOf("id" to "root", "component" to "Text", "text" to "Invalid", "styles" to mapOf("color" to invalid))))
+            assertTrue(errors.isNotEmpty(), "Source color $invalid must not silently become transparent")
+            assertTrue(errors.any { it["message"].toString().contains(invalid.toString()) })
+        }
+    }
+
+    @Test
+    fun deletingSurfaceClearsOverridesAndNextSurfaceInheritsDefault() {
+        val adapter = adapter()
+        adapter.setTheme("""{"shape":{"cardCornerRadius":27}}""")
+        create(adapter, listOf(mapOf("id" to "root", "component" to "Text", "text" to "Before")))
+        adapter.convertMessage(mapOf("version" to "1.0", "deleteSurface" to mapOf("surfaceId" to "theme-surface")))
+        assertEquals(0, adapter.theme.overrideCount)
+        val next = create(adapter, listOf(mapOf("id" to "root", "component" to "Text", "text" to "After")))
+        assertTrue(next.any { it.type == A2UIMessageType.CREATE_COMPONENT })
+        assertEquals(A2UITheme.globalResolver.shape("cardCornerRadius"), adapter.theme.shape("cardCornerRadius"))
+    }
+
+    @Test
+    fun sourceTokenIsRetainedAcrossRepeatedRefreshes() {
+        val adapter = adapter()
+        adapter.setTheme("""{"colors":{"custom_title":{"light":"#123456","dark":"#654321"}}}""")
+        val created = create(adapter, listOf(mapOf("id" to "root", "component" to "Text", "text" to "Custom", "styles" to mapOf("color" to "custom_title"))))
+        val tag = created.first { it.type == A2UIMessageType.CREATE_COMPONENT }.tag
+        A2UITheme.setColorMode("dark")
+        assertEquals(A2UIColorSupport.hexToKuiklyColor("#654321"), adapter.refreshTheme().first { it.tag == tag }.props?.get("color"))
+        A2UITheme.setColorMode("light")
+        assertEquals(A2UIColorSupport.hexToKuiklyColor("#123456"), adapter.refreshTheme().first { it.tag == tag }.props?.get("color"))
+        assertEquals(2, adapter.theme.overrideCount)
+    }
+
+    @Test
+    fun templateInstancesKeepTheirScopeDuringColorRefresh() {
+        val adapter = adapter()
+        adapter.setTheme("""{"colors":{"custom_title":{"light":"#123456","dark":"#654321"}}}""")
+        val created = create(adapter, listOf(
+            mapOf("id" to "root", "component" to "Column", "children" to mapOf("componentId" to "row", "path" to "/rows")),
+            mapOf("id" to "row", "component" to "Text", "text" to mapOf("@path" to "title"), "styles" to mapOf("color" to mapOf("@path" to "tone"))),
+        ), mapOf("rows" to listOf(mapOf("title" to "First", "tone" to "custom_title"), mapOf("title" to "Second", "tone" to "basic_function_red"))))
+        val first = created.first { it.type == A2UIMessageType.CREATE_COMPONENT && it.props?.get("text") == "First" }
+        val second = created.first { it.type == A2UIMessageType.CREATE_COMPONENT && it.props?.get("text") == "Second" }
+        val data = adapter.getDataModelSnapshot()
+        A2UITheme.setColorMode("dark")
+        val updates = adapter.refreshTheme()
+        assertEquals(A2UIColorSupport.hexToKuiklyColor("#654321"), updates.first { it.tag == first.tag }.props?.get("color"))
+        assertEquals(color("basic_function_red"), updates.first { it.tag == second.tag }.props?.get("color"))
+        assertTrue(updates.all { it.type == A2UIMessageType.UPDATE_COMPONENT })
+        assertEquals(data, adapter.getDataModelSnapshot())
+    }
+
+    @Test
+    fun chartHeightUsesTheThemeUnlessTheAuthorSetsItExplicitly() {
+        val adapter = adapter()
+        adapter.setTheme("""{"shape":{"chartHeight":210}}""")
+        val created = create(adapter, listOf(
+            mapOf("id" to "root", "component" to "Column", "children" to listOf("chart", "fixed")),
+            mapOf("id" to "chart", "component" to "Chart", "type" to "pie", "chartData" to listOf(mapOf("label" to "A", "value" to 1))),
+            mapOf("id" to "fixed", "component" to "Chart", "type" to "pie", "chartData" to listOf(mapOf("label" to "B", "value" to 2)), "styles" to mapOf("height" to 190)),
+        ))
+        val charts = created.filter { it.type == A2UIMessageType.CREATE_COMPONENT && it.props?.get("type") == "pie" }
+        assertEquals(2, charts.size)
+        val inherited = charts.first { (it.props?.get("height") as Number).toFloat() == 210f }
+        val fixed = charts.first { (it.props?.get("height") as Number).toFloat() == 190f }
+        val updates = adapter.setTheme("""{"shape":{"chartHeight":310}}""")
+        assertEquals(310f, (updates.first { it.tag == inherited.tag }.props?.get("height") as Number).toFloat())
+        assertEquals(190f, (updates.first { it.tag == fixed.tag }.props?.get("height") as Number).toFloat())
+        assertTrue(updates.all { it.type == A2UIMessageType.UPDATE_COMPONENT })
+    }
+
+    @Test
+    fun unchangedSurfaceConfigurationDoesNotProduceUpdates() {
+        val adapter = adapter()
+        create(adapter, listOf(mapOf("id" to "root", "component" to "Text", "text" to "Noop")))
+        assertTrue(adapter.setTheme("{}").isEmpty())
+        assertTrue(adapter.clearTheme().isEmpty())
+        assertFalse(adapter.setTheme("""{"shape":{"cardCornerRadius":27}}""").isEmpty())
+        assertTrue(adapter.setTheme("""{"shape":{"cardCornerRadius":27}}""").isEmpty())
+        assertNotNull(adapter.theme.value("shape.cardCornerRadius"))
+    }
+}

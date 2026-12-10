@@ -169,45 +169,54 @@
 
         "backgroundColor": {
           "type": "string",
-          "pattern": "^#[0-9a-fA-F]{3,8}$",
-          "description": "Background color. Format: CSS hex color code."
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Background color. Format: snake_case color design token name; literal colors are forbidden."
         },
         "backgroundLinearGradient": {
-          "oneOf": [
-            {
+          "type": "object",
+          "description": "Structured gradient with color design tokens. Overrides backgroundColor when set; native strings and literal colors are forbidden.",
+          "properties": {
+            "direction": {
               "type": "string",
-              "description": "Kuikly-native shorthand accepted verbatim, e.g. 'linear-gradient(1, #3A6DF0 0.0, #7A3FD8 1.0)'. Direction is an integer: 0=to-top, 1=to-bottom, 2=to-left, 3=to-right."
+              "enum": ["to-top", "to-bottom", "to-left", "to-right", "to-bottom-right"]
             },
-            {
-              "type": "object",
-              "description": "Structured form. Converted to the shorthand above by A2UIComponentMapper.gradientMapToCssString(). Overrides backgroundColor when set.",
-              "properties": {
-                "direction": {
-                  "type": "string",
-                  "enum": ["to-top", "to-bottom", "to-left", "to-right"]
+            "colorStops": {
+              "type": "array",
+              "minItems": 2,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "color": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                  "stop": { "type": "number", "minimum": 0, "maximum": 1 }
                 },
-                "colorStops": {
-                  "type": "array",
-                  "minItems": 2,
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "color": { "type": "string" },
-                      "stop": { "type": "number", "minimum": 0, "maximum": 1 }
-                    },
-                    "required": ["color", "stop"]
-                  }
-                }
-              },
-              "required": ["direction", "colorStops"]
+                "required": ["color", "stop"],
+                "additionalProperties": false
+              }
             }
-          ]
+          },
+          "required": ["direction", "colorStops"],
+          "additionalProperties": false
         },
 
         "borderRadius": { "type": "number", "minimum": 0 },
 
+        "border": {
+          "oneOf": [
+            { "type": "string", "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+) (?:solid|dotted|dashed) [a-z][a-z0-9_]*$", "description": "Token shorthand, such as '1 solid components_button_gray_border'." },
+            {
+              "type": "object",
+              "properties": {
+                "width": { "type": "number", "minimum": 0 },
+                "style": { "type": "string", "enum": ["solid", "dotted", "dashed"] },
+                "color": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+              },
+              "required": ["width", "style", "color"],
+              "additionalProperties": false
+            }
+          ]
+        },
         "borderWidth": { "type": "number", "minimum": 0 },
-        "borderColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{3,8}$" },
+        "borderColor": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
         "borderStyle": { "type": "string", "enum": ["solid", "dotted", "dashed"], "default": "solid" },
 
         "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
@@ -215,24 +224,17 @@
         "overflow": { "type": "string", "enum": ["visible", "hidden"], "default": "visible" },
         "zIndex": { "type": "integer" },
         "boxShadow": {
-          "oneOf": [
-            {
-              "type": "string",
-              "description": "KR-native shorthand: 'offsetX offsetY radius color [fill]', e.g. '0 2 8 #33000000 0'. All values in dp; fill=1 produces an inner shadow."
-            },
-            {
-              "type": "object",
-              "description": "Structured form. Converted to the shorthand above by A2UIComponentMapper.boxShadowMapToCssString().",
-              "properties": {
-                "offsetX": { "type": "number", "default": 0 },
-                "offsetY": { "type": "number", "default": 0 },
-                "radius": { "type": "number", "minimum": 0, "default": 0 },
-                "color": { "type": "string", "description": "CSS hex (#RRGGBB / #AARRGGBB) or decimal ARGB." },
-                "fill": { "type": "boolean", "default": false, "description": "true => inner shadow, false => outer drop shadow." }
-              },
-              "required": ["color"]
-            }
-          ]
+          "type": "object",
+          "description": "Structured shadow with a color design token; native strings and literal colors are forbidden.",
+          "properties": {
+            "offsetX": { "type": "number", "default": 0 },
+            "offsetY": { "type": "number", "default": 0 },
+            "radius": { "type": "number", "minimum": 0, "default": 0 },
+            "color": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Shadow color token, such as card_shadow." },
+            "fill": { "type": "boolean", "default": false, "description": "true => inner shadow, false => outer drop shadow." }
+          },
+          "required": ["color"],
+          "additionalProperties": false
         },
 
         "transform": {
@@ -364,8 +366,8 @@
         "fontSize": { "type": "number", "minimum": 1, "description": "Font size in dp/pt." },
         "color": {
           "type": "string",
-          "pattern": "^#[0-9a-fA-F]{3,8}$",
-          "description": "Text color. Format: CSS hex color code."
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "description": "Text color. Format: snake_case color design token name; literal colors are forbidden."
         },
         "fontWeight": {
           "type": "string",
@@ -386,7 +388,7 @@
             "offsetX": { "type": "number" },
             "offsetY": { "type": "number" },
             "radius": { "type": "number", "minimum": 0 },
-            "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{3,8}$" }
+            "color": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
           },
           "required": ["offsetX", "offsetY", "radius", "color"]
         }

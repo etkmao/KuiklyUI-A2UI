@@ -110,6 +110,10 @@ internal class A2UIPager : Pager(), A2UIHost {
             "a2ui_unregisterCustomView" -> A2UIKotlinMethod.UNREGISTER_CUSTOM_VIEW
             "a2ui_registerIcon" -> A2UIKotlinMethod.REGISTER_ICON
             "a2ui_unregisterIcon" -> A2UIKotlinMethod.UNREGISTER_ICON
+            "a2ui_setTheme" -> A2UIKotlinMethod.SET_THEME
+            "a2ui_clearTheme" -> A2UIKotlinMethod.CLEAR_THEME
+            "a2ui_setDefaultTheme" -> A2UIKotlinMethod.SET_DEFAULT_THEME
+            "a2ui_setColorMode" -> A2UIKotlinMethod.SET_COLOR_MODE
             else -> return
         }
         // For VIEW_EVENT, data format is "tag|eventName\ndata"

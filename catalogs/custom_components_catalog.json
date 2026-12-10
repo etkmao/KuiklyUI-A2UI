@@ -57,9 +57,8 @@
             },
             "textColor": {
               "type": "string",
-              "description": "The color of the text. Format: CSS hex color code (e.g., '#6200EE', '#333333').",
-              "pattern": "^#[0-9a-fA-F]{3,8}$",
-              "default": "#333333"
+              "description": "Text color design token name in snake_case; literal color values are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             }
           },
           "required": [

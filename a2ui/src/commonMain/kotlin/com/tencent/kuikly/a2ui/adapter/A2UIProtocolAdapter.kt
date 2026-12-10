@@ -137,6 +137,30 @@ class A2UIProtocolAdapter(
 
     fun setExpectedProtocolVersion(version: A2UIProtocolVersion?) = decoder.setExpectedProtocolVersion(version)
 
+    val theme: com.tencent.kuikly.a2ui.theme.A2UIThemeResolver get() = model.theme
+
+    fun setTheme(designTokensJson: String): List<A2UIMessage> {
+        val revision = theme.revision
+        theme.patch(designTokensJson)
+        return if (revision == theme.revision) emptyList() else refreshTheme()
+    }
+
+    fun clearTheme(): List<A2UIMessage> {
+        val revision = theme.revision
+        theme.clear()
+        return if (revision == theme.revision) emptyList() else refreshTheme()
+    }
+
+    fun refreshTheme(): List<A2UIMessage> {
+        if (model.surfaceId.isEmpty()) return emptyList()
+        return try {
+            projection.commitBatch(A2UIProjectionBatch(projection.refreshTheme()))
+        } catch (error: IllegalArgumentException) {
+            reportProtocolError("THEME_ERROR", error.message ?: "Invalid theme token")
+            emptyList()
+        }
+    }
+
     fun convertMessage(rawMessage: Map<String, Any?>): List<A2UIMessage> {
         val envelope = decoder.decode(rawMessage) ?: return emptyList()
         converting = true

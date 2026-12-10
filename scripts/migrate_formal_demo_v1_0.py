@@ -22,6 +22,28 @@ CATALOGS = {
 }
 DYNAMIC_FIELDS = {"text", "label", "value", "placeholder", "url", "posterUrl", "name", "description", "min", "max", "filterable", "enableDate", "enableTime", "weight"}
 CHILD_FIELDS = {"child", "trigger", "content"}
+COLOR_TOKEN = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def validate_color_tokens(value, path="messages"):
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            validate_color_tokens(item, f"{path}[{index}]")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            location = f"{path}.{key}"
+            if key == "color" or key.lower().endswith("color"):
+                if isinstance(item, str) and not COLOR_TOKEN.fullmatch(item):
+                    raise ValueError(f"Color token requires explicit migration: {location}={item!r}")
+                if not isinstance(item, (str, dict)):
+                    raise ValueError(f"Color token must be a string or binding: {location}")
+            if key in {"backgroundLinearGradient", "boxShadow", "textShadow"} and not isinstance(item, dict):
+                raise ValueError(f"Structured token style requires explicit migration: {location}")
+            if key == "border" and isinstance(item, str):
+                parts = item.split()
+                if len(parts) != 3 or not COLOR_TOKEN.fullmatch(parts[2]):
+                    raise ValueError(f"Border token requires explicit migration: {location}")
+            validate_color_tokens(item, location)
 
 
 def migrate_dynamic(value):
@@ -186,6 +208,7 @@ def migrate_messages(messages):
         else:
             create = next(m["createSurface"] for m in output if m.get("createSurface", {}).get("surfaceId") == surface_id)
             create["dataModel"] = values
+    validate_color_tokens(output)
     return output
 
 

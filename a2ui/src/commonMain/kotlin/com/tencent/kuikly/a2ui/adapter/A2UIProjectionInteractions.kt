@@ -46,11 +46,6 @@ import com.tencent.kuikly.a2ui.rpc.A2UIRpcResponse
 
 internal fun A2UIComponentProjection.buildChoiceChipProps(isSelected: Boolean): MutableMap<String, Any?> {
         val props = mutableMapOf<String, Any?>(
-            "borderRadius" to 16f,
-            "paddingLeft" to 12f,
-            "paddingRight" to 12f,
-            "paddingTop" to 6f,
-            "paddingBottom" to 6f,
             "alignItems" to "center",
             "justifyContent" to "center",
             // Don't let the chip stretch on the row's cross axis; keep it sized to its
@@ -58,19 +53,19 @@ internal fun A2UIComponentProjection.buildChoiceChipProps(isSelected: Boolean): 
             "alignSelf" to "flex-start",
             // Make every chip an interactive render view so taps are reliably received
             // (matches the working Tabs header chips).
-            "touchEnable" to 1,
-            // Spacing lives on the trailing/bottom edges so all chips share the same
-            // left edge (no per-index marginLeft that misaligns the row).
-            "marginRight" to 8f,
-            "marginBottom" to 8f
+            "touchEnable" to 1
         )
 
-        if (isSelected) {
-            props["backgroundColor"] = primaryColor
-        } else {
-            props["border"] = normalizeHexInShorthand("1 solid #CCCCCC")
-            props["backgroundColor"] = "#FFFFFF"
-        }
+        props["__theme"] = theme
+        props["borderRadius"] = theme.shape("choiceChipCornerRadius").toString()
+        props["paddingLeft"] = theme.shape("choiceChipPaddingHorizontal")
+        props["paddingRight"] = theme.shape("choiceChipPaddingHorizontal")
+        props["paddingTop"] = theme.shape("choiceChipPaddingVertical")
+        props["paddingBottom"] = theme.shape("choiceChipPaddingVertical")
+        props["marginRight"] = theme.shape("choiceChipGap")
+        props["marginBottom"] = theme.shape("choiceChipGap")
+        props["backgroundColor"] = theme.color(if (isSelected) "components_choice_selected_bg" else "components_choice_unselected_bg")
+        props["border"] = themeBorder(if (isSelected) "basic_transparent" else "components_choice_unselected_border", if (isSelected) 0f else 1f)
         normalizeColorFieldsInPlace(props)
         return props
     }
@@ -80,11 +75,13 @@ internal fun A2UIComponentProjection.buildChoiceChipProps(isSelected: Boolean): 
      * Selected chips have white text; unselected have dark text.
      */
 internal fun A2UIComponentProjection.buildChoiceChipTextProps(label: String, isSelected: Boolean): MutableMap<String, Any?> {
-        val props = mutableMapOf<String, Any?>(
+        val props = (textThemeProps("body") + mapOf(
             "text" to label,
-            "fontSize" to 14f,
-            "color" to if (isSelected) "#FFFFFF" else "#333333"
-        )
+            "fontSize" to theme.shape("choiceChipTitleSize"),
+            "lineHeight" to theme.shape("choiceChipTitleLineHeight"),
+            "fontWeight" to theme.shape("choiceChipTitleWeight").toInt().toString(),
+            "color" to theme.color(if (isSelected) "components_choice_selected_title" else "components_choice_unselected_title")
+        )).toMutableMap()
         normalizeColorFieldsInPlace(props)
         return props
     }
@@ -97,11 +94,12 @@ internal fun A2UIComponentProjection.buildCheckboxOptionRowProps(isSelected: Boo
         return mutableMapOf(
             "flexDirection" to "row",
             "alignItems" to "center",
-            "paddingTop" to 8f,
-            "paddingBottom" to 8f,
-            "paddingLeft" to 4f,
-            "paddingRight" to 4f,
+            "paddingTop" to theme.shape("textFieldPaddingVertical"),
+            "paddingBottom" to theme.shape("textFieldPaddingVertical"),
+            "paddingLeft" to theme.shape("checkBoxLabelGap"),
+            "paddingRight" to theme.shape("checkBoxLabelGap"),
             "alignSelf" to "stretch",
+            "__theme" to theme,
             "touchEnable" to 1
         )
     }
@@ -142,18 +140,18 @@ internal fun A2UIComponentProjection.filterChoicePickerOptions(componentId: Stri
                 if (displayStyle == "checkbox") {
                     mutableMapOf(
                         "height" to Float.NaN,
-                        "paddingTop" to 8f,
-                        "paddingBottom" to 8f,
+                        "paddingTop" to theme.shape("textFieldPaddingVertical"),
+                        "paddingBottom" to theme.shape("textFieldPaddingVertical"),
                         "opacity" to 1f,
                         "overflow" to "visible"
                     )
                 } else {
                     mutableMapOf(
                         "height" to Float.NaN,
-                        "paddingTop" to 6f,
-                        "paddingBottom" to 6f,
-                        "marginBottom" to 8f,
-                        "marginRight" to 8f,
+                        "paddingTop" to theme.shape("choiceChipPaddingVertical"),
+                        "paddingBottom" to theme.shape("choiceChipPaddingVertical"),
+                        "marginBottom" to theme.shape("choiceChipGap"),
+                        "marginRight" to theme.shape("choiceChipGap"),
                         "opacity" to 1f,
                         "overflow" to "visible"
                     )
@@ -218,19 +216,12 @@ internal fun A2UIComponentProjection.renderChoiceSelection(
                     viewName = "KRRichTextView",
                     props = mapOf(
                         "text" to icon,
-                        "color" to if (isSelected) primaryColor else "#999999"
+                        "color" to theme.color(if (isSelected) "components_choice_selected_bg" else "components_choice_unselected_border")
                     )
                 ))
             } else {
                 // Chips display: update chip container style
-                val chipProps = mutableMapOf<String, Any?>()
-                if (isSelected) {
-                    chipProps["backgroundColor"] = primaryColor
-                    chipProps["border"] = normalizeHexInShorthand("0 solid #00000000")
-                } else {
-                    chipProps["backgroundColor"] = "#FFFFFF"
-                    chipProps["border"] = normalizeHexInShorthand("1 solid #CCCCCC")
-                }
+                val chipProps = buildChoiceChipProps(isSelected).filterKeys { it == "backgroundColor" || it == "border" || it == "__theme" }
                 messages.add(A2UIMessage(
                     type = A2UIMessageType.UPDATE_COMPONENT,
                     surfaceId = currentSurfaceId,
@@ -241,9 +232,7 @@ internal fun A2UIComponentProjection.renderChoiceSelection(
 
                 // Update chip text color
                 val chipTextTag = chipTag + 1 // Text tag is always chipTag + 1
-                val textProps = mutableMapOf<String, Any?>(
-                    "color" to if (isSelected) "#FFFFFF" else "#333333"
-                )
+                val textProps = buildChoiceChipTextProps("", isSelected).filterKeys { it != "text" }
                 messages.add(A2UIMessage(
                     type = A2UIMessageType.UPDATE_COMPONENT,
                     surfaceId = currentSurfaceId,
@@ -275,23 +264,23 @@ internal fun A2UIComponentProjection.renderChoiceSelection(
                 // Kuikly `styles` extension: re-expand on data-model change so
                 // path-bound style values refresh together with other bound props.
                 if (propKey == "styles" && propValue is Map<*, *>) {
-                    @Suppress("UNCHECKED_CAST")
-                    for ((sk, sv) in A2UIComponentMapper.expandStyles(compType, propValue as Map<String, Any?>)) {
-                        updatedProps[sk] = resolveValue(sv, compId)
+                    for ((sk, sv) in expandThemeStyles(compType, propValue, compId)) {
+                        updatedProps[sk] = sv
                     }
-                    clearDefaultsIfGradient(updatedProps)
+                    clearThemeDefaultsIfGradient(updatedProps, propValue, compDef)
                     continue
                 }
                 val mapped = A2UIComponentMapper.mapProp(compType, propKey, propValue)
                 if (mapped != null) {
                     val (mappedKey, mappedValue) = mapped
                     if (mappedKey.isNotEmpty()) {
-                        updatedProps[mappedKey] = resolveValue(mappedValue, compId)
+                        updatedProps[mappedKey] = resolveThemeProperty(mappedKey, mappedValue, compId)
                     }
                 }
             }
 
             if (updatedProps.isNotEmpty()) {
+                finalizeThemeProps(updatedProps)
                 messages.add(A2UIMessage(
                     type = A2UIMessageType.UPDATE_COMPONENT,
                     surfaceId = currentSurfaceId,
@@ -357,17 +346,36 @@ internal fun A2UIComponentProjection.getChoicePickerBindingPath(componentId: Str
      * has a *defined* width — a content-sized (auto-width) header collapses the bar
      * to 0px wide. `flex: 1` gives the header a defined width.
      */
-internal fun A2UIComponentProjection.buildTabHeaderProps(): Map<String, Any?> {
-        return mapOf(
+internal fun A2UIComponentProjection.segmentedTabs(): Boolean = theme.value("shape.tabsStyle") == "segmented"
+
+internal fun A2UIComponentProjection.buildTabTrackProps(): Map<String, Any?> = withNormalizedColors(mapOf(
+    "__theme" to theme,
+    "flexDirection" to "row",
+    "alignSelf" to "stretch",
+    "alignItems" to "center",
+    "height" to if (segmentedTabs()) theme.shape("tabsHeight") else Float.NaN,
+    "backgroundColor" to theme.color(if (segmentedTabs()) "tabs_track" else "basic_transparent"),
+    "borderRadius" to if (segmentedTabs()) theme.shape("tabsTrackCornerRadius").toString() else "0",
+    "padding" to if (segmentedTabs()) theme.shape("tabsTrackPadding") else 0f,
+    "gap" to 0f
+))
+
+internal fun A2UIComponentProjection.buildTabHeaderProps(isSelected: Boolean = false): Map<String, Any?> {
+        return withNormalizedColors(mapOf(
+            "__theme" to theme,
             "flex" to 1,
+            "flexDirection" to "column",
             "alignItems" to "center",
             "justifyContent" to "center",
-            "paddingLeft" to 12f,
-            "paddingRight" to 12f,
-            "paddingTop" to 10f,
-            "paddingBottom" to 8f,
+            "height" to if (segmentedTabs()) (theme.shape("tabsHeight") - 2 * theme.shape("tabsTrackPadding")).coerceAtLeast(0f) else Float.NaN,
+            "paddingLeft" to if (segmentedTabs()) 0f else theme.shape("tabsHeaderPaddingHorizontal"),
+            "paddingRight" to if (segmentedTabs()) 0f else theme.shape("tabsHeaderPaddingHorizontal"),
+            "paddingTop" to if (segmentedTabs()) 0f else theme.shape("tabsHeaderPaddingTop"),
+            "paddingBottom" to if (segmentedTabs()) 0f else theme.shape("tabsHeaderPaddingBottom"),
+            "borderRadius" to if (segmentedTabs()) theme.shape("tabsPillCornerRadius").toString() else "0",
+            "backgroundColor" to theme.color(if (segmentedTabs() && isSelected) "components_tabs_selected_bg" else "basic_transparent"),
             "touchEnable" to 1
-        )
+        ))
     }
 
     /**
@@ -379,10 +387,11 @@ internal fun A2UIComponentProjection.buildTabHeaderProps(): Map<String, Any?> {
      */
 internal fun A2UIComponentProjection.buildTabUnderlineProps(isSelected: Boolean): Map<String, Any?> {
         return withNormalizedColors(mapOf(
+            "__theme" to theme,
             "alignSelf" to "stretch",
-            "marginTop" to 8f,
-            "height" to 2.5f,
-            "backgroundColor" to if (isSelected) primaryColor else "#00000000"
+            "marginTop" to if (segmentedTabs()) 0f else theme.shape("tabsIndicatorSpacing"),
+            "height" to if (segmentedTabs()) 0f else theme.shape("tabsIndicatorHeight"),
+            "backgroundColor" to theme.color(if (isSelected && !segmentedTabs()) "brand_primary" else "basic_transparent")
         ))
     }
 
@@ -390,11 +399,12 @@ internal fun A2UIComponentProjection.buildTabUnderlineProps(isSelected: Boolean)
      * Build props for a tab header text.
      */
 internal fun A2UIComponentProjection.buildTabHeaderTextProps(title: String, isSelected: Boolean): Map<String, Any?> {
-        return withNormalizedColors(mapOf(
+        return withNormalizedColors(textThemeProps("body") + mapOf(
             "text" to title,
-            "fontSize" to 14f,
-            "fontWeight" to if (isSelected) "bold" else "normal",
-            "color" to if (isSelected) primaryColor else "#666666"
+            "fontSize" to theme.shape("tabsTitleSize"),
+            "lineHeight" to theme.shape("tabsTitleLineHeight"),
+            "fontWeight" to theme.shape("tabsTitleWeight").toInt().toString(),
+            "color" to theme.color(if (isSelected) "components_tabs_selected_title" else "components_tabs_unselected_title")
         ))
     }
 
@@ -432,16 +442,20 @@ internal fun A2UIComponentProjection.renderTabSelection(tabsId: String, newIndex
         val headerTags = tabsHeaderTags[tabsId] ?: return messages
         for ((tabIndex, headerTag) in headerTags.withIndex()) {
             val isSelected = tabIndex == newIndex
+            messages.add(A2UIMessage(
+                type = A2UIMessageType.UPDATE_COMPONENT,
+                surfaceId = currentSurfaceId,
+                tag = headerTag,
+                viewName = "KRView",
+                props = buildTabHeaderProps(isSelected)
+            ))
             // Update header text (color + weight). Text tag is always headerTag + 1.
             messages.add(A2UIMessage(
                 type = A2UIMessageType.UPDATE_COMPONENT,
                 surfaceId = currentSurfaceId,
                 tag = headerTag + 1,
                 viewName = "KRRichTextView",
-                props = mapOf(
-                    "fontWeight" to if (isSelected) "bold" else "normal",
-                    "color" to if (isSelected) primaryColor else "#666666"
-                )
+                props = buildTabHeaderTextProps("", isSelected).filterKeys { it != "text" }
             ))
             // Update the bottom underline indicator (child of the header).
             // Underline tag is always headerTag + 2 (text is headerTag + 1).
@@ -450,9 +464,7 @@ internal fun A2UIComponentProjection.renderTabSelection(tabsId: String, newIndex
                 surfaceId = currentSurfaceId,
                 tag = headerTag + 2,
                 viewName = "KRView",
-                props = mapOf(
-                    "backgroundColor" to if (isSelected) primaryColor else "#00000000"
-                )
+                props = buildTabUnderlineProps(isSelected)
             ))
         }
 
@@ -469,6 +481,24 @@ internal fun A2UIComponentProjection.getTabsIdForHeaderTag(headerTag: Int): Stri
         }
         return null
     }
+
+internal fun A2UIComponentProjection.modalBackdropThemeProps(): Map<String, Any?> = withNormalizedColors(mapOf(
+    "__theme" to theme, "backgroundColor" to theme.color("modal_scrim"),
+    "paddingLeft" to theme.shape("modalOuterPadding"), "paddingRight" to theme.shape("modalOuterPadding")
+))
+
+internal fun A2UIComponentProjection.modalDialogThemeProps(): Map<String, Any?> = withNormalizedColors(mapOf(
+    "__theme" to theme, "backgroundColor" to theme.color("basic_container_primary"), "borderRadius" to theme.shape("modalRadius").toString(),
+    "paddingLeft" to theme.shape("modalPadding"), "paddingRight" to theme.shape("modalPadding"),
+    "paddingTop" to theme.shape("modalHeaderPadding"), "paddingBottom" to theme.shape("modalPadding"),
+    "minHeight" to theme.shape("modalMinHeight")
+))
+
+internal fun A2UIComponentProjection.modalCloseThemeProps(): Map<String, Any?> = withNormalizedColors(mapOf(
+    "__theme" to theme, "fontSize" to theme.shape("modalCloseSize"), "color" to theme.color("basic_text_secondary"),
+    "paddingLeft" to theme.shape("modalClosePaddingLeft"), "paddingRight" to theme.shape("modalClosePadding"),
+    "paddingTop" to theme.shape("modalClosePadding"), "paddingBottom" to theme.shape("modalClosePadding")
+))
 
     // region Modal
 
@@ -517,15 +547,11 @@ internal fun A2UIComponentProjection.renderModalOpen(modalId: String): List<A2UI
             viewName = "KRView",
             parentTag = modalTag,
             index = 0,
-            props = mapOf(
+            props = modalBackdropThemeProps() + mapOf(
                 "flex" to 1,
                 "flexDirection" to "column",
                 "justifyContent" to "center",
                 "alignItems" to "center",
-                "paddingLeft" to 24f,
-                "paddingRight" to 24f,
-                "backgroundColor" to "#99000000",
-                // Tapping the backdrop dismisses the modal.
                 "touchEnable" to 1,
                 "__modalClose" to modalId
             )
@@ -542,17 +568,9 @@ internal fun A2UIComponentProjection.renderModalOpen(modalId: String): List<A2UI
             viewName = "KRView",
             parentTag = backdropTag,
             index = 0,
-            props = mapOf(
+            props = modalDialogThemeProps() + mapOf(
                 "alignSelf" to "stretch",
                 "flexDirection" to "column",
-                "backgroundColor" to "#FFFFFF",
-                "borderRadius" to 12f,
-                "paddingLeft" to 16f,
-                "paddingRight" to 16f,
-                "paddingTop" to 8f,
-                "paddingBottom" to 16f,
-                "minHeight" to 120f,
-                // Absorb taps so the backdrop's close handler doesn't fire.
                 "touchEnable" to 1,
                 "__modalAbsorb" to 1
             )
@@ -590,15 +608,7 @@ internal fun A2UIComponentProjection.renderModalOpen(modalId: String): List<A2UI
             viewName = "KRRichTextView",
             parentTag = closeRowTag,
             index = 0,
-            props = mapOf(
-                "text" to "✕",
-                "fontSize" to 20f,
-                "color" to "#333333",
-                "paddingLeft" to 12f,
-                "paddingRight" to 4f,
-                "paddingTop" to 4f,
-                "paddingBottom" to 4f
-            )
+            props = modalCloseThemeProps() + mapOf("text" to "✕")
         ))
 
         // 5. The modal content subtree (created lazily here).
@@ -736,14 +746,7 @@ internal fun A2UIComponentProjection.buildModalContentSubtree(
                     viewName = "KRRichTextView",
                     parentTag = wrapperTag,
                     index = childIndex++,
-                    props = mapOf(
-                        "text" to fieldLabel,
-                        "fontSize" to 14f,
-                        "fontWeight" to "bold",
-                        "color" to "#333333",
-                        "marginBottom" to 4f,
-                        "alignSelf" to "stretch"
-                    )
+                    props = fieldLabelThemeProps(fieldLabel)
                 ))
                 createdTags.add(labelTag to wrapperTag)
             }
@@ -765,14 +768,7 @@ internal fun A2UIComponentProjection.buildModalContentSubtree(
                 val errorTag = nextTag++
                 idToCheckErrorTag[compId] = errorTag
                 tagToComponentName[errorTag] = "Text"
-                val errorProps = mutableMapOf<String, Any?>(
-                    "text" to (errorMessage ?: ""),
-                    "fontSize" to 12f,
-                    "color" to "#D32F2F",
-                    "marginLeft" to 4f,
-                    "marginTop" to 4f,
-                    "alignSelf" to "stretch"
-                )
+                val errorProps = (errorThemeProps() + mapOf("text" to (errorMessage ?: ""))).toMutableMap()
                 if (errorMessage == null) {
                     errorProps["height"] = 0f
                     errorProps["opacity"] = 0f
@@ -815,7 +811,9 @@ internal fun A2UIComponentProjection.buildModalContentSubtree(
             createdTags.add(rowTag to parentTag)
 
             // The checkbox itself
-            mutableProps["marginRight"] = 8
+            if ("marginRight" !in ((props["__explicitStyleKeys"] as? Collection<*>) ?: emptyList<Any?>())) {
+                mutableProps["marginRight"] = theme.shape("checkBoxLabelGap")
+            }
             messages.add(A2UIMessage(
                 type = A2UIMessageType.CREATE_COMPONENT,
                 surfaceId = surfaceId,
@@ -837,12 +835,7 @@ internal fun A2UIComponentProjection.buildModalContentSubtree(
                 viewName = "KRRichTextView",
                 parentTag = rowTag,
                 index = 1,
-                props = mapOf(
-                    "text" to labelText,
-                    "fontSize" to 16f,
-                    "color" to "#1A1A1A",
-                    "flex" to 1
-                )
+                props = textThemeProps("Body") + mapOf("text" to labelText, "flex" to 1)
             ))
             createdTags.add(labelTag to rowTag)
         } else {

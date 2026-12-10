@@ -76,10 +76,36 @@ class FormalDemoMigrationTest(unittest.TestCase):
     def test_custom_styles_are_kept_and_use_an_explicit_extension_catalog(self):
         stream = [{"version": "v0.9", "createSurface": {"surfaceId": "test"}},
                   {"version": "v0.9", "updateComponents": {"surfaceId": "test", "components": [
-                      {"id": "root", "component": "Text", "text": "A", "styles": {"fontSize": 24, "textColor": "#123456"}}]}}]
+                      {"id": "root", "component": "Text", "text": "A", "styles": {"fontSize": 24, "textColor": "basic_text_primary"}}]}}]
         new = migrate_messages(stream)
         self.assertEqual("kuikly_a2ui_catalog_v1_0.json", new[0]["createSurface"]["catalogId"])
         self.assertEqual(stream[1]["updateComponents"]["components"][0]["styles"], new[1]["updateComponents"]["components"][0]["styles"])
+
+    def test_concrete_colors_and_legacy_style_shorthand_cannot_be_generated(self):
+        for styles in ({"color": "#123456"}, {"backgroundColor": "rgba(0, 0, 0, 0.1)"},
+                       {"color": 16777215}, {"boxShadow": "0 2 8 card_shadow"},
+                       {"backgroundLinearGradient": "to-right brand_primary basic_function_blue"},
+                       {"border": "1 solid #123456"}):
+            with self.subTest(styles=styles), self.assertRaisesRegex(ValueError, "explicit migration|string or binding"):
+                migrate_messages([{"version": "v0.9", "createSurface": {"surfaceId": "token-test"}},
+                                  {"version": "v0.9", "updateComponents": {"surfaceId": "token-test", "components": [
+                                      {"id": "root", "component": "Text", "text": "Color values require review", "styles": styles}]}}])
+
+    def test_token_bindings_gradient_shadow_and_border_preserve_layout(self):
+        styles = {"color": {"path": "/titleColor"}, "padding": 12,
+                  "backgroundLinearGradient": {"direction": "to-right", "colorStops": [
+                      {"color": "brand_primary", "stop": 0}, {"color": "basic_function_blue", "stop": 1}]},
+                  "boxShadow": {"offsetX": 0, "offsetY": 2, "radius": 8, "color": "card_shadow"},
+                  "border": "1 solid card_border"}
+        result = migrate_messages([{"version": "v0.9", "createSurface": {"surfaceId": "token-test"}},
+                                   {"version": "v0.9", "updateComponents": {"surfaceId": "token-test", "components": [
+                                       {"id": "root", "component": "Text", "text": "Tokens", "styles": styles}]}}])
+        generated = result[1]["updateComponents"]["components"][0]["styles"]
+        self.assertEqual({"@path": "/titleColor"}, generated["color"])
+        self.assertEqual(styles["backgroundLinearGradient"], generated["backgroundLinearGradient"])
+        self.assertEqual(styles["boxShadow"], generated["boxShadow"])
+        self.assertEqual(styles["border"], generated["border"])
+        self.assertEqual(12, generated["padding"])
 
 
 class CatalogMaterializationTest(unittest.TestCase):

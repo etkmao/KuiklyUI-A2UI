@@ -1,6 +1,6 @@
 {
-  "name": "Button variant 隔离 · 仅 primary 应被染色",
-  "description": "同一主题下同时渲染 3 种 Button variant（primary / default / borderless），验证 primaryColor 仅作用于 variant=primary 的背景，default / borderless 不应被主题色错误染色。",
+  "name": "Button variant 隔离 · 不由品牌单主色染色",
+  "description": "theme.primaryColor 仅覆盖 brand_primary。primary/default/borderless 分别使用 components_button_primary、components_button_gray、basic_transparent，以及各自标题 token；均不得被品牌单主色误染。",
   "messages": [
     {
       "version": "v0.9",
@@ -8,7 +8,7 @@
         "surfaceId": "theme-vari-1",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#E91E63"
+          "primaryColor": "basic_function_red"
         }
       }
     },
@@ -26,15 +26,15 @@
           {
             "id": "hint",
             "component": "Text",
-            "text": "theme.primaryColor=#E91E63。仅 variant=primary 的按钮背景应为品红，default 与 borderless 应保持中性外观，不被主题色误染。",
+            "text": "theme.primaryColor=basic_function_red 只覆盖 brand_primary。三个 Button variant 均保持各自背景和标题 token，不应统一变成红色功能色。",
             "variant": "caption"
           },
           { "id": "btn_primary", "component": "Button", "child": "btn_primary_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_primary_lbl", "component": "Text", "text": "primary（背景应为品红）" },
+          { "id": "btn_primary_lbl", "component": "Text", "text": "primary（components_button_primary/title）" },
           { "id": "btn_default", "component": "Button", "child": "btn_default_lbl", "variant": "default", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_default_lbl", "component": "Text", "text": "default（不应被主题色染背景）" },
+          { "id": "btn_default_lbl", "component": "Text", "text": "default（components_button_gray/title）" },
           { "id": "btn_borderless", "component": "Button", "child": "btn_borderless_lbl", "variant": "borderless", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_borderless_lbl", "component": "Text", "text": "borderless（不应被主题色染背景）" }
+          { "id": "btn_borderless_lbl", "component": "Text", "text": "borderless（basic_transparent / components_button_borderless_title）" }
         ]
       }
     }

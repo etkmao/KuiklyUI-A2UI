@@ -8,7 +8,7 @@
         "surfaceId": "theme-agent-2",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#673AB7",
+          "primaryColor": "brand_primary",
           "iconUrl": "https://a2ui.org/agents/assistant.png",
           "agentDisplayName": "🤖 Kuikly Long-Name Assistant · 长名助手 · very-long-display-name-for-edge-case-🚀🌟✨"
         }
@@ -38,7 +38,7 @@
             "variant": "h2"
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（背景应为紫 #673AB7）" }
+          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（独立 components_button_primary）" }
         ]
       }
     },

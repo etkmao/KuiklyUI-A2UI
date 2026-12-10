@@ -71,6 +71,54 @@ def close_style_objects(node) -> None:
             close_style_objects(item)
 
 
+COLOR_TOKEN_PATTERN = "^[a-z][a-z0-9_]*$"
+COLOR_TOKEN_DESCRIPTION = "Color design token name in snake_case; resolved by the surface theme. Literal color values are forbidden."
+COLOR_TOKEN_INSTRUCTIONS = "All color fields use snake_case design token names matching ^[a-z][a-z0-9_]*$, including styles, gradient colorStops, shadows, borders, Chart colors and Table options. Never emit literal color values (hex, RGB, ARGB or CSS colors) in A2UI cards. Concrete values belong only in design token configuration. Tokens are not an enum: surfaces may define their own names. Use structured backgroundLinearGradient, boxShadow and textShadow objects; border accepts {width, style, color} or a token shorthand such as '1 solid components_button_gray_border'."
+
+
+def token_only_colors(node) -> None:
+    if isinstance(node, list):
+        for item in node:
+            token_only_colors(item)
+    elif isinstance(node, dict):
+        for key, schema in node.get("properties", {}).items():
+            if key == "color" or key.endswith("Color"):
+                if "$ref" not in schema:
+                    schema.clear()
+                    schema.update(type="string", pattern=COLOR_TOKEN_PATTERN,
+                                  description=COLOR_TOKEN_DESCRIPTION)
+            elif key in {"backgroundLinearGradient", "boxShadow"} and "oneOf" in schema:
+                structured = next(branch for branch in schema["oneOf"]
+                                  if branch.get("type") == "object")
+                schema.clear()
+                schema.update(copy.deepcopy(structured))
+                schema["description"] = "Structured style with color design tokens; literal color values and native strings are forbidden."
+        for name in ("ChartColor", "TableColor"):
+            if name in node:
+                description = (node[name].get("description", COLOR_TOKEN_DESCRIPTION)
+                               if node[name].get("pattern") == COLOR_TOKEN_PATTERN
+                               else COLOR_TOKEN_DESCRIPTION)
+                node[name] = {"type": "string", "pattern": COLOR_TOKEN_PATTERN,
+                              "description": description}
+        for item in node.values():
+            token_only_colors(item)
+
+
+def token_border() -> dict:
+    return {
+        "oneOf": [
+            {"type": "string", "pattern": r"^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+) (?:solid|dotted|dashed) [a-z][a-z0-9_]*$",
+             "description": "Width in dp/pt, line style and color token, e.g. '1 solid components_button_gray_border'."},
+            {"type": "object", "properties": {
+                "width": {"type": "number", "minimum": 0},
+                "style": {"type": "string", "enum": ["solid", "dotted", "dashed"]},
+                "color": {"type": "string", "pattern": COLOR_TOKEN_PATTERN,
+                          "description": COLOR_TOKEN_DESCRIPTION}},
+             "required": ["width", "style", "color"], "additionalProperties": False},
+        ]
+    }
+
+
 CUSTOM_COMPONENTS = ("A2UIWeb", "MyA2UIView")
 CUSTOM_FUNCTIONS = ("getGreeting", "formatPhone", "isVip", "calculateDiscount", "logEvent", "buildSummary", "fetchUser")
 
@@ -116,11 +164,15 @@ def build_catalog(basic: dict, extension: dict, filename: str) -> dict:
         catalog[key] = extension[key]
     catalog["protocolVersion"] = "1.0"
     if styled:
-        catalog["instructions"] = basic["instructions"].replace(basic["catalogId"], catalog["catalogId"])
+        instructions = basic["instructions"].split("\n\nKuikly Text variant labelSmall", 1)[0]
+        instructions = instructions.split("\n\n" + COLOR_TOKEN_INSTRUCTIONS, 1)[0]
+        catalog["instructions"] = instructions.replace(basic["catalogId"], catalog["catalogId"])
         catalog["description"] = "Materialized official A2UI 1.0 basic catalog with optional Kuikly styles, merged closed text-style leaves, and registered custom Icon names and sizes."
         common = copy.deepcopy(extension["$defs"]["KuiklyCommonStyles"])
+        common["properties"]["border"] = token_border()
         text = copy.deepcopy(extension["$defs"]["KuiklyTextStyles"])
-        for branch in common["properties"]["backgroundLinearGradient"]["oneOf"]:
+        gradient = common["properties"]["backgroundLinearGradient"]
+        for branch in gradient.get("oneOf", [gradient]):
             if branch.get("type") == "object":
                 directions = branch["properties"]["direction"]["enum"]
                 if "to-bottom-right" not in directions:
@@ -136,6 +188,11 @@ def build_catalog(basic: dict, extension: dict, filename: str) -> dict:
         for name, definition in catalog["components"].items():
             style = "KuiklyTextStyles" if name == "Text" else "KuiklyCommonStyles"
             definition.setdefault("properties", {})["styles"] = {"$ref": f"#/$defs/{style}"}
+        text_variant = catalog["components"]["Text"]["properties"]["variant"]
+        if "labelSmall" not in text_variant["enum"]:
+            text_variant["enum"].append("labelSmall")
+        text_variant["description"] = "Base text style. labelSmall is a compact badge with a themed background, padding and corner radius; it is not a form field label."
+        catalog["instructions"] += "\n\nKuikly Text variant labelSmall renders a compact badge with themed background, padding and corner radius. Use it for status or category tags, never for ordinary form field labels. Example: {\"id\":\"status\",\"component\":\"Text\",\"text\":\"Ready\",\"variant\":\"labelSmall\"}. Basic Catalog does not support labelSmall."
         catalog["components"]["Icon"]["properties"]["name"]["oneOf"][0].pop("enum", None)
         catalog["components"]["Icon"]["properties"]["size"] = {"type": "number", "minimum": 0}
         chart = read_json(ROOT.parent / "ka2ui-harness/contracts/catalogs/kuikly-chart-definition.json")
@@ -168,6 +225,9 @@ def build_catalog(basic: dict, extension: dict, filename: str) -> dict:
         retain_leaf_defs(catalog, extension.get("$defs", {}))
     else:
         raise ValueError(f"Unsupported catalog product: {filename}")
+    if styled or filename == "custom_components_catalog_v1_0.json":
+        token_only_colors(catalog)
+        catalog["instructions"] += "\n\n" + COLOR_TOKEN_INSTRUCTIONS
     for kind, entry in (("components", "anyComponent"), ("functions", "anyFunction")):
         catalog["$defs"][entry] = {"oneOf": [{"$ref": f"#/{kind}/{name}"} for name in catalog[kind]]} if catalog[kind] else {"not": {}}
         if kind == "components" and catalog[kind]:

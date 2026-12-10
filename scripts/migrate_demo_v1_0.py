@@ -13,7 +13,7 @@ PILOTS = (
     "a2ui_components/textfield/6_textfield_email_checks_vs_legacy_regexp.json",
     "a2ui_components/list/1_list_direction_vertical.json",
     "a2ui_databinding_tests/03_child_list_template/1_column_template.json",
-    "a2ui_examples/04_weather-current.json",
+    "a2ui_examples/weather-current.json",
 )
 DYNAMIC_FIELDS = {"text", "label", "value", "placeholder", "url", "posterUrl", "name"}
 

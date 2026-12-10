@@ -49,7 +49,7 @@
  * ```
  */
 
-export { A2UISurfaceView, A2UISurfaceViewController, A2UISurfaceViewListener } from './A2UISurfaceView';
+export { A2UITheme, A2UISurfaceView, A2UISurfaceViewController, A2UISurfaceViewListener } from './A2UISurfaceView';
 export {
   registerA2UICustomFunction,
   registerA2UICatalogFunction,

@@ -1,0 +1,219 @@
+package com.tencent.kuikly.a2ui.theme
+
+import com.tencent.kuikly.a2ui.adapter.A2UIJsonValue
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+class A2UIThemeTest {
+    @AfterTest
+    fun restoreDefaults() {
+        A2UITheme.setDefaultTheme(A2UIThemeDefaults.JSON)
+        A2UITheme.setColorMode("light")
+    }
+
+    @Test
+    fun surfaceStoresOnlyExplicitLeaves() {
+        val theme = A2UIThemeResolver()
+        assertEquals(0, theme.overrideCount)
+        theme.patch("""{"shape":{"cardCornerRadius":24}}""")
+        assertEquals(1, theme.overrideCount)
+        assertEquals(mapOf("shape" to mapOf("cardCornerRadius" to 24L)), theme.overrideSnapshot())
+        assertEquals(24f, theme.shape("cardCornerRadius"))
+        assertEquals(A2UITheme.globalResolver.shape("buttonCornerRadius"), theme.shape("buttonCornerRadius"))
+    }
+
+    @Test
+    fun repeatedPatchesAccumulateWithoutCopyingDefaults() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"shape":{"cardCornerRadius":24}}""")
+        theme.patch("""{"shape":{"cardPadding":3}}""")
+        assertEquals(2, theme.overrideCount)
+        assertEquals(24f, theme.shape("cardCornerRadius"))
+        assertEquals(3f, theme.shape("cardPadding"))
+    }
+
+    @Test
+    fun defaultChangesRemainLiveForUnspecifiedFields() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"shape":{"cardCornerRadius":24}}""")
+        val defaults = A2UITheme.defaultThemeSnapshot().toMutableMap()
+        @Suppress("UNCHECKED_CAST")
+        val shape = (defaults["shape"] as Map<String, Any?>).toMutableMap()
+        shape["buttonCornerRadius"] = 19
+        shape["cardCornerRadius"] = 21
+        defaults["shape"] = shape
+        A2UITheme.setDefaultTheme(A2UIJsonValue.buildJsonString(defaults))
+        assertEquals(24f, theme.shape("cardCornerRadius"))
+        assertEquals(19f, theme.shape("buttonCornerRadius"))
+        assertEquals(1, theme.overrideCount)
+    }
+
+    @Test
+    fun nullRemovesOnlyTheRequestedOverride() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"shape":{"cardCornerRadius":24,"cardPadding":3}}""")
+        theme.patch("""{"shape":{"cardCornerRadius":null}}""")
+        assertEquals(A2UITheme.globalResolver.shape("cardCornerRadius"), theme.shape("cardCornerRadius"))
+        assertEquals(3f, theme.shape("cardPadding"))
+        theme.patch("""{"shape":null}""")
+        assertEquals(0, theme.overrideCount)
+    }
+
+    @Test
+    fun zeroIsARealOverride() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"shape":{"buttonPaddingVertical":0}}""")
+        assertEquals(0f, theme.shape("buttonPaddingVertical"))
+        assertEquals(1, theme.overrideCount)
+    }
+
+    @Test
+    fun colorsAreResolvedForTheCurrentGlobalMode() {
+        val first = A2UIThemeResolver()
+        val second = A2UIThemeResolver()
+        first.patch("""{"colors":{"basic_text_primary":{"light":"#112233","dark":"#445566"}}}""")
+        second.patch("""{"colors":{"basic_text_primary":{"light":"#AABBCC","dark":"#DDEEFF"}}}""")
+        A2UITheme.setColorMode("light")
+        assertEquals("#112233", first.color("basic_text_primary"))
+        A2UITheme.setColorMode("dark")
+        assertEquals("#445566", first.color("basic_text_primary"))
+        assertEquals("#DDEEFF", second.color("basic_text_primary"))
+        A2UITheme.setColorMode("light")
+        assertEquals("#AABBCC", second.color("basic_text_primary"))
+    }
+
+    @Test
+    fun aSingleModeOverrideInheritsTheOtherMode() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"colors":{"basic_text_primary":{"dark":"#445566"}}}""")
+        A2UITheme.setColorMode("light")
+        assertEquals(A2UITheme.globalResolver.color("basic_text_primary"), theme.color("basic_text_primary"))
+        A2UITheme.setColorMode("dark")
+        assertEquals("#445566", theme.color("basic_text_primary"))
+        assertEquals(1, theme.overrideCount)
+    }
+
+    @Test
+    fun customColorRequiresBothModesAndCanBeRemoved() {
+        val theme = A2UIThemeResolver()
+        assertFailsWith<IllegalArgumentException> {
+            theme.patch("""{"colors":{"business_accent":{"light":"#123456"}}}""")
+        }
+        assertEquals(0, theme.overrideCount)
+        theme.patch("""{"colors":{"business_accent":{"light":"#123456","dark":"#654321"}},"extensions":{"business":{"spacing":7}}}""")
+        assertEquals(3, theme.overrideCount)
+        assertEquals(7L, theme.value("extensions.business.spacing"))
+        assertEquals("#123456", theme.resolveColor("business_accent"))
+        theme.patch("""{"colors":{"business_accent":null}}""")
+        assertEquals(1, theme.overrideCount)
+        assertFailsWith<IllegalArgumentException> { theme.color("business_accent") }
+    }
+
+    @Test
+    fun invalidPatchIsAtomic() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"shape":{"cardCornerRadius":24}}""")
+        val original = theme.overrideSnapshot()
+        val revision = theme.revision
+        assertFailsWith<IllegalArgumentException> {
+            theme.patch("""{"shape":{"cardCornerRadius":31,"buttonDisabledOpacity":2}}""")
+        }
+        assertEquals(original, theme.overrideSnapshot())
+        assertEquals(revision, theme.revision)
+    }
+
+    @Test
+    fun fullDefaultIsRequiredAndInvalidChangesAreAtomic() {
+        val original = A2UITheme.defaultThemeSnapshot()
+        assertFailsWith<IllegalArgumentException> { A2UITheme.setDefaultTheme("""{"shape":{"cardCornerRadius":24}}""") }
+        assertEquals(original, A2UITheme.defaultThemeSnapshot())
+        A2UITheme.setDefaultTheme(A2UIThemeDefaults.JSON)
+    }
+
+    @Test
+    fun typographyResolvesTheWholeRoleAndItsToken() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"typography":{"body":{"size":15,"weight":600,"lineHeight":22,"color":"basic_text_link"}}}""")
+        val props = theme.typography("body")
+        assertEquals(15f, props["fontSize"])
+        assertEquals(22f, props["lineHeight"])
+        assertEquals("600", props["fontWeight"])
+        assertEquals(theme.color("basic_text_link"), props["color"])
+    }
+
+    @Test
+    fun authorColorsAreStrictTokensNotLiterals() {
+        val theme = A2UIThemeResolver()
+        for (invalid in listOf("#FFFFFF", "red", "transparent", "4294967295", "missing_token")) {
+            assertFailsWith<IllegalArgumentException> { theme.resolveColor(invalid) }
+        }
+        assertEquals("#00000000", theme.resolveColor("basic_transparent"))
+    }
+
+    @Test
+    fun nestedInternalColorsResolveWithoutResolvingThemTwice() {
+        val theme = A2UIThemeResolver()
+        val input = mapOf("boxShadow" to mapOf("color" to "card_shadow"), "stops" to listOf(mapOf("color" to "basic_text_link")))
+        val resolved = theme.resolveColors(input)
+        assertEquals(resolved, theme.resolveColors(resolved))
+        @Suppress("UNCHECKED_CAST")
+        val shadow = (resolved as Map<String, Any?>)["boxShadow"] as Map<String, Any?>
+        assertEquals(theme.color("card_shadow"), shadow["color"])
+    }
+
+    @Test
+    fun malformedJsonIsRejectedWithoutMutation() {
+        val theme = A2UIThemeResolver()
+        for (invalid in listOf("{} garbage", "{", "{\"shape\":{\"cardPadding\":1,}}", "{\"shape\":true}", "{\"shape\":{\"cardPadding\":01}}", "{\"shape\":{},\"shape\":{}}", "{\"shape\":{\"cardPadding\":{}}}")) {
+            assertFailsWith<IllegalArgumentException> { theme.patch(invalid) }
+            assertEquals(0, theme.overrideCount)
+        }
+    }
+
+    @Test
+    fun globalListenersAreRemovableAndRepeatedModeIsANoop() {
+        A2UITheme.setColorMode("light")
+        var calls = 0
+        val listener: () -> Unit = { calls++ }
+        A2UITheme.addListener(listener)
+        try {
+            val original = A2UITheme.revision
+            A2UITheme.setColorMode("dark")
+            assertEquals(1, calls)
+            assertNotEquals(original, A2UITheme.revision)
+            A2UITheme.setColorMode("dark")
+            assertEquals(1, calls)
+        } finally {
+            A2UITheme.removeListener(listener)
+        }
+        A2UITheme.setColorMode("light")
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun customFieldsCanReplaceAnObjectWithAScalarAndBack() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"extensions":{"custom":{"spacing":7}}}""")
+        theme.patch("""{"extensions":{"custom":9}}""")
+        assertEquals(1, theme.overrideCount)
+        assertEquals(mapOf("extensions" to mapOf("custom" to 9L)), theme.overrideSnapshot())
+        theme.patch("""{"extensions":{"custom":{"spacing":8}}}""")
+        assertEquals(1, theme.overrideCount)
+        assertEquals(8L, theme.value("extensions.custom.spacing"))
+    }
+
+    @Test
+    fun clearDropsOverridesButNotSharedDefaults() {
+        val theme = A2UIThemeResolver()
+        theme.patch("""{"shape":{"cardCornerRadius":24}}""")
+        assertFalse(theme.overrideSnapshot().isEmpty())
+        theme.clear()
+        assertTrue(theme.overrideSnapshot().isEmpty())
+        assertEquals(A2UITheme.globalResolver.shape("cardCornerRadius"), theme.shape("cardCornerRadius"))
+    }
+}

@@ -313,6 +313,42 @@ internal enum A2UICustomFunctionRegistryBridge {
 }
 
 
+@objc protocol A2UIThemeBridgeProtocol {
+    @objc(setDefaultThemeDesignTokensJson:)
+    func setDefaultTheme(designTokensJson: String) -> String?
+    @objc(setColorModeMode:)
+    func setColorMode(mode: String) -> String?
+}
+
+public enum A2UITheme {
+    public static var onError: (String) -> Void = { print("[A2UITheme] \($0)") }
+
+    public static func setDefaultTheme(_ designTokensJson: String) {
+        dispatch { $0.setDefaultTheme(designTokensJson: designTokensJson) }
+    }
+
+    public static func setColorMode(_ mode: String) {
+        guard mode == "light" || mode == "dark" else {
+            onError("Color mode must be 'light' or 'dark'")
+            return
+        }
+        dispatch { $0.setColorMode(mode: mode) }
+    }
+
+    private static func dispatch(_ action: @escaping (A2UIThemeBridgeProtocol) -> String?) {
+        A2UIRenderHelper.perform(onContextQueue: {
+            guard let bridge = A2UIFrameworkClassResolver.resolveSharedSingleton(
+                objCName: "A2UIThemeBridge", frameworkName: A2UISurfaceView.frameworkName,
+                as: A2UIThemeBridgeProtocol.self
+            ) else {
+                DispatchQueue.main.async { onError("A2UIThemeBridge is not linked") }
+                return
+            }
+            if let error = action(bridge) { DispatchQueue.main.async { onError(error) } }
+        })
+    }
+}
+
 @objc protocol A2UICatalogRegistryBridgeProtocol {
     @objc(registerCatalogViewJson:)
     func registerView(bindingJson: String)
@@ -1269,6 +1305,10 @@ public class A2UISurfaceView: UIView {
         static let registerCustomView = 12
         /// Reverse of registerCustomView.
         static let unregisterCustomView = 13
+        static let setTheme = 16
+        static let clearTheme = 17
+        static let setDefaultTheme = 18
+        static let setColorMode = 20
         static let registerCatalogView = 19
         static let unregisterCatalogView = 21
     }
@@ -1347,6 +1387,39 @@ public class A2UISurfaceView: UIView {
         }
         return bridge.invoke?(instanceId: instanceId, surfaceId: surfaceId, name: name,
             argsJson: argsJson, timeoutMs: timeoutMs, onComplete: onComplete) ?? nil
+    }
+
+    private var pendingThemeCommands: [(Int, String?)] = []
+
+    public func setTheme(_ designTokensJson: String) {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(designTokensJson.utf8)),
+              object is [String: Any] else {
+            surfaceListener?.a2uiSurfaceView?(self, didEncounterError: "designTokensJson must be a JSON object string")
+            return
+        }
+        if coreEntry == nil {
+            pendingThemeCommands.append((KotlinMethod.setTheme, designTokensJson))
+        } else {
+            dispatchThemeEvent(method: KotlinMethod.setTheme, payload: designTokensJson)
+        }
+    }
+
+    public func clearTheme() {
+        if coreEntry == nil {
+            pendingThemeCommands = [(KotlinMethod.clearTheme, nil)]
+        } else {
+            dispatchThemeEvent(method: KotlinMethod.clearTheme, payload: nil)
+        }
+    }
+
+    public func setColorMode(_ mode: String) { A2UITheme.setColorMode(mode) }
+
+    private func dispatchThemeEvent(method: Int, payload: String?) {
+        guard let entry = coreEntry else { return }
+        A2UIRenderHelper.perform(onContextQueue: { [weak self] in
+            guard let self = self, self.coreEntry === entry else { return }
+            entry.callKotlinMethod(methodId: Int32(method), arg0: self.instanceId, arg1: payload, arg2: nil)
+        })
     }
 
     fileprivate func dispatchCatalogEvent(method: Int, payload: String) {
@@ -1466,6 +1539,8 @@ public class A2UISurfaceView: UIView {
         // overlays (e.g. Modal/KRModalView) size their Kuikly flex frame to the whole
         // screen instead of the self-sizing card.
         let effectiveConfig = Self.injectDeviceSize(into: configJson)
+        let initialThemeCommands = pendingThemeCommands
+        pendingThemeCommands.removeAll()
 
         // Initialize the Kotlin A2UI instance on context queue
         A2UIRenderHelper.perform(onContextQueue: { [weak self] in
@@ -1476,6 +1551,9 @@ public class A2UISurfaceView: UIView {
                 arg1: effectiveConfig,
                 arg2: nil
             )
+            for (method, payload) in initialThemeCommands {
+                self.coreEntry?.callKotlinMethod(methodId: Int32(method), arg0: self.instanceId, arg1: payload, arg2: nil)
+            }
             Self.viewCreatorsLock.lock()
             let bindings = Array(Self.catalogViewBindings.values)
             Self.viewCreatorsLock.unlock()
@@ -2080,6 +2158,10 @@ extension A2UISurfaceView: A2UICoreEntryDelegateProtocol {
             // Fatal exception from Core - log it
             let message = arg1 as? String ?? "unknown"
             print("[A2UI] FATAL: \(message)")
+            DispatchQueue.main.async { [weak self] in
+                guard let self = self else { return }
+                self.surfaceListener?.a2uiSurfaceView?(self, didEncounterError: message)
+            }
 
         case NativeMethod.measureShadowSize:
             // Synchronous measurement - runs on context queue
@@ -2407,6 +2489,11 @@ extension A2UISurfaceView {
         let alertController = UIAlertController(title: label, message: "\n\n\n\n\n\n\n\n\n\n\n", preferredStyle: .actionSheet)
 
         let datePicker = UIDatePicker()
+        if let mode = config["colorMode"] as? String, mode == "light" || mode == "dark" {
+            let style: UIUserInterfaceStyle = mode == "dark" ? .dark : .light
+            alertController.overrideUserInterfaceStyle = style
+            datePicker.overrideUserInterfaceStyle = style
+        }
         datePicker.datePickerMode = pickerMode
         datePicker.date = initialDate
         if let minDate = minimumDate {

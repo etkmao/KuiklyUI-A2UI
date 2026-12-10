@@ -88,8 +88,8 @@
             },
             "color": {
               "type": "string",
-              "description": "Text color. Format: CSS hex color code (e.g., '#333333', '#FF0000').",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Text color design token name in snake_case; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             },
             "fontWeight": {
               "type": "string",
@@ -153,8 +153,8 @@
                 },
                 "color": {
                   "type": "string",
-                  "description": "Shadow color. Format: CSS hex color code.",
-                  "pattern": "^#[0-9a-fA-F]{3,8}$"
+                  "description": "Shadow color. Format: snake_case color design token name; literal colors are forbidden.",
+                  "pattern": "^[a-z][a-z0-9_]*$"
                 }
               },
               "required": ["offsetX", "offsetY", "radius", "color"]
@@ -200,8 +200,8 @@
             },
             "tintColor": {
               "type": "string",
-              "description": "Color applied to the image as a tint. Non-transparent parts will be covered by this color. Format: CSS hex color code.",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Color applied to the image as a tint. Non-transparent parts will be covered by this color. Format: snake_case color design token name; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             },
             "capInsets": {
               "type": "object",
@@ -228,7 +228,7 @@
                   "items": {
                     "type": "object",
                     "properties": {
-                      "color": { "type": "string", "description": "Color whose alpha value is used as the mask. Format: CSS hex color code (use alpha channel, e.g., '#FFFFFFFF' for opaque, '#FFFFFF00' for transparent)." },
+                      "color": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Mask color design token name; opacity comes from its theme value, such as basic_transparent." },
                       "stop": { "type": "number", "description": "Position of this stop (0.0 to 1.0).", "minimum": 0, "maximum": 1 }
                     },
                     "required": ["color", "stop"]
@@ -473,8 +473,8 @@
             },
             "placeholderColor": {
               "type": "string",
-              "description": "Color of the placeholder text. Format: CSS hex color code.",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Color of the placeholder text. Format: snake_case color design token name; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             },
             "fontSize": {
               "type": "number",
@@ -483,8 +483,8 @@
             },
             "color": {
               "type": "string",
-              "description": "Color of the input text. Format: CSS hex color code.",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Color of the input text. Format: snake_case color design token name; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             },
             "fontWeight": {
               "type": "string",
@@ -524,8 +524,8 @@
             },
             "tintColor": {
               "type": "string",
-              "description": "Color of the cursor/caret. Format: CSS hex color code.",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Color of the cursor/caret. Format: snake_case color design token name; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             }
           },
           "required": ["component"]
@@ -552,8 +552,8 @@
             },
             "placeholderColor": {
               "type": "string",
-              "description": "Color of the placeholder text. Format: CSS hex color code.",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Color of the placeholder text. Format: snake_case color design token name; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             },
             "fontSize": {
               "type": "number",
@@ -562,8 +562,8 @@
             },
             "color": {
               "type": "string",
-              "description": "Color of the input text. Format: CSS hex color code.",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Color of the input text. Format: snake_case color design token name; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             },
             "fontWeight": {
               "type": "string",
@@ -608,8 +608,8 @@
             },
             "tintColor": {
               "type": "string",
-              "description": "Color of the cursor/caret. Format: CSS hex color code.",
-              "pattern": "^#[0-9a-fA-F]{3,8}$"
+              "description": "Color of the cursor/caret. Format: snake_case color design token name; literal colors are forbidden.",
+              "pattern": "^[a-z][a-z0-9_]*$"
             }
           },
           "required": ["component"]
@@ -891,8 +891,8 @@
         },
         "backgroundColor": {
           "type": "string",
-          "description": "Background color. Format: CSS hex color code (e.g., '#FFFFFF', '#1565C0').",
-          "pattern": "^#[0-9a-fA-F]{3,8}$"
+          "description": "Background color design token name in snake_case; literal colors are forbidden.",
+          "pattern": "^[a-z][a-z0-9_]*$"
         },
         "backgroundLinearGradient": {
           "type": "object",
@@ -909,7 +909,7 @@
               "items": {
                 "type": "object",
                 "properties": {
-                  "color": { "type": "string", "description": "Color at this stop. Format: CSS hex color code." },
+                  "color": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "Color design token name at this stop; literal colors are forbidden." },
                   "stop": { "type": "number", "description": "Position of this stop (0.0 to 1.0).", "minimum": 0, "maximum": 1 }
                 },
                 "required": ["color", "stop"]
@@ -931,8 +931,8 @@
         },
         "borderColor": {
           "type": "string",
-          "description": "Border color on all sides. Format: CSS hex color code.",
-          "pattern": "^#[0-9a-fA-F]{3,8}$"
+          "description": "Border color on all sides. Format: snake_case color design token name; literal colors are forbidden.",
+          "pattern": "^[a-z][a-z0-9_]*$"
         },
         "borderStyle": {
           "type": "string",
@@ -1039,7 +1039,8 @@
         },
         "boxShadow": {
           "type": "string",
-          "description": "Box shadow in CSS-like format. Parameters: offsetX, offsetY, shadowRadius, shadowColor (e.g., '0 2px 4px rgba(0,0,0,0.1)')."
+          "pattern": "^-?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+) -?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+) (?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+) [a-z][a-z0-9_]*(?: [01])?$",
+          "description": "Token-only native shadow shorthand: offsetX offsetY radius colorToken [fill], such as '0 2 8 card_shadow 0'. Offsets and radius are numeric dp/pt, fill is 0 or 1. Literal colors and CSS units are forbidden."
         },
         "accessibility": {
           "type": "string",

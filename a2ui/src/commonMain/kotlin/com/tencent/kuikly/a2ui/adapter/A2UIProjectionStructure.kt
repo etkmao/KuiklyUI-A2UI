@@ -594,14 +594,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                             viewName = "KRRichTextView",
                             parentTag = wrapperTag,
                             index = childIndex++,
-                            props = mapOf(
-                                "text" to fieldLabel,
-                                "fontSize" to 14f,
-                                "fontWeight" to "bold",
-                                "color" to "#333333",
-                                "marginBottom" to 4f,
-                                "alignSelf" to "stretch"
-                            )
+                            props = fieldLabelThemeProps(fieldLabel)
                         ))
                     }
 
@@ -621,14 +614,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                         val errorTag = nextTag++
                         idToCheckErrorTag[id] = errorTag
                         tagToComponentName[errorTag] = "Text"
-                        val errorProps = mutableMapOf<String, Any?>(
-                            "text" to (errorMessage ?: ""),
-                            "fontSize" to 12f,
-                            "color" to "#D32F2F",
-                            "marginLeft" to 4f,
-                            "marginTop" to 4f,
-                            "alignSelf" to "stretch"
-                        )
+                        val errorProps = (errorThemeProps() + mapOf("text" to (errorMessage ?: ""))).toMutableMap()
                         // Hide if no error
                         if (errorMessage == null) {
                             errorProps["height"] = 0f
@@ -702,14 +688,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                                 viewName = "KRRichTextView",
                                 parentTag = wrapperTag!!,
                                 index = nextChildIndex++,
-                                props = mapOf(
-                                    "text" to pickerLabel,
-                                    "fontSize" to 14f,
-                                    "fontWeight" to "bold",
-                                    "color" to "#333333",
-                                    "marginBottom" to 4f,
-                                    "alignSelf" to "stretch"
-                                )
+                                props = fieldLabelThemeProps(pickerLabel)
                             ))
                         }
 
@@ -725,18 +704,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                                 viewName = "KRTextFieldView",
                                 parentTag = wrapperTag!!,
                                 index = nextChildIndex++,
-                                props = mapOf(
-                                    "placeholder" to "",
-                                    "fontSize" to 14f,
-                                    "height" to 36f,
-                                    "borderRadius" to 8f,
-                                    "border" to normalizeHexInShorthand("1 solid #CCCCCC"),
-                                    "paddingLeft" to 10f,
-                                    "paddingRight" to 10f,
-                                    "marginBottom" to 8f,
-                                    "alignSelf" to "stretch",
-                                    "__choicePickerFilterId" to id
-                                )
+                                props = choiceSearchThemeProps() + mapOf("placeholder" to "", "__choicePickerFilterId" to id)
                             ))
                         }
 
@@ -802,12 +770,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                                 viewName = "KRRichTextView",
                                 parentTag = chipTag,
                                 index = 0,
-                                props = mapOf(
-                                    "text" to icon,
-                                    "fontSize" to 18f,
-                                    "color" to if (isSelected) primaryColor else "#999999",
-                                    "marginRight" to 8f
-                                )
+                                props = choiceIconThemeProps(isSelected) + mapOf("text" to icon)
                             ))
 
                             // Create label text
@@ -820,11 +783,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                                 viewName = "KRRichTextView",
                                 parentTag = chipTag,
                                 index = 1,
-                                props = mapOf(
-                                    "text" to label,
-                                    "fontSize" to 14f,
-                                    "color" to "#333333"
-                                )
+                                props = textThemeProps("Label") + mapOf("text" to label, "color" to theme.color("components_choice_unselected_title"))
                             ))
                         }
                     } else {
@@ -912,13 +871,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                         viewName = "KRView",
                         parentTag = tag,
                         index = 0,
-                        props = mapOf(
-                            "flexDirection" to "row",
-                            "alignSelf" to "stretch",
-                            "alignItems" to "center",
-                            "paddingLeft" to 4f,
-                            "paddingRight" to 4f
-                        )
+                        props = buildTabTrackProps()
                     ))
 
                     // 3. Create tab header buttons
@@ -929,7 +882,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                         headerTags.add(tabHeaderTag)
                         tagToComponentName[tabHeaderTag] = "__TabHeader"
 
-                        val headerProps = buildTabHeaderProps().toMutableMap()
+                        val headerProps = buildTabHeaderProps(isSelected).toMutableMap()
                         headerProps["__tabsParentId"] = id
                         headerProps["__tabIndex"] = tabIndex
 
@@ -1032,7 +985,9 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                     ))
 
                     // 2. The checkbox itself (index 0)
-                    mutableProps["marginRight"] = 8
+                    if ("marginRight" !in ((props["__explicitStyleKeys"] as? Collection<*>) ?: emptyList<Any?>())) {
+                        mutableProps["marginRight"] = theme.shape("checkBoxLabelGap")
+                    }
                     messages.add(A2UIMessage(
                         type = A2UIMessageType.CREATE_COMPONENT,
                         surfaceId = surfaceId,
@@ -1053,12 +1008,7 @@ internal fun A2UIComponentProjection.handleUpdateComponents(
                         viewName = "KRRichTextView",
                         parentTag = rowTag,
                         index = 1,
-                        props = mapOf(
-                            "text" to labelText,
-                            "fontSize" to 16f,
-                            "color" to "#1A1A1A",
-                            "flex" to 1
-                        )
+                        props = textThemeProps("Body") + mapOf("text" to labelText, "flex" to 1)
                     ))
                 } else {
                     // Normal component: generate CREATE_COMPONENT

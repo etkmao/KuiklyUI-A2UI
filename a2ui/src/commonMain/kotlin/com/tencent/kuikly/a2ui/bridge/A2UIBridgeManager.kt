@@ -243,6 +243,24 @@ object A2UIBridgeManager {
                 val name = arg1 as? String ?: return
                 A2UIIconRegistry.unregisterIcon(name)
             }
+            A2UIKotlinMethod.SET_THEME -> {
+                val instanceId = arg0 as? String ?: return
+                val bridge = dslBridgeMap[instanceId] ?: return
+                try {
+                    bridge.setTheme(arg1 as? String ?: return)
+                } catch (error: Exception) {
+                    bridge.reportThemeError(error.message ?: "Invalid theme")
+                }
+            }
+            A2UIKotlinMethod.CLEAR_THEME -> {
+                dslBridgeMap[arg0 as? String ?: return]?.clearTheme()
+            }
+            A2UIKotlinMethod.SET_DEFAULT_THEME -> {
+                com.tencent.kuikly.a2ui.theme.A2UITheme.setDefaultTheme(arg1 as? String ?: return)
+            }
+            A2UIKotlinMethod.SET_COLOR_MODE -> {
+                com.tencent.kuikly.a2ui.theme.A2UITheme.setColorMode(arg1 as? String ?: return)
+            }
             A2UIKotlinMethod.REGISTER_CATALOG_VIEW -> {
                 val binding = arg1 as? String ?: return
                 val json = com.tencent.kuikly.core.nvi.serialization.json.JSONObject(binding)
@@ -532,7 +550,11 @@ object A2UIBridgeManager {
         val nativeBridge = nativeBridgeMap[instanceId] ?: return
 
         val catalogs = com.tencent.kuikly.a2ui.capability.A2UICapabilityRegistry.bundled()
+        dslBridgeMap.remove(instanceId)?.destroy()
         val dslBridge = A2UIDSLBridge(instanceId, nativeBridge, catalogs = catalogs)
+        dslBridge.onError = { message ->
+            nativeBridge.toNative(A2UINativeMethod.FIRE_FATAL_EXCEPTION, instanceId, message, null, null, null, null)
+        }
         dslBridgeMap[instanceId] = dslBridge
 
         // Parse real screen size from the config (used to size full-screen overlays like Modal).
@@ -690,6 +712,18 @@ object A2UIBridgeManager {
         // wire version is still auto-detected per stream; `expectedProtocolVersion`
         // merely pre-seeds the adapter's pinned version so hosts that want to
         // "declare and enforce" v1.0 can do so.
+        if (!configJson.isNullOrEmpty()) {
+            try {
+                val config = com.tencent.kuikly.core.nvi.serialization.json.JSONObject(configJson)
+                if (config.has("designTokensJson")) {
+                    val tokens = config.opt("designTokensJson") as? String
+                        ?: throw IllegalArgumentException("configJson.designTokensJson must be a JSON string")
+                    dslBridge.setTheme(tokens)
+                }
+            } catch (error: Exception) {
+                dslBridge.reportThemeError(error.message ?: "Invalid theme configuration")
+            }
+        }
         dslBridge.protocolAdapter?.let { adapter ->
             adapter.strictV10 = strictV10
             if (expectedProtocolVersion != null) {

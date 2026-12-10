@@ -1,10 +1,38 @@
 package com.tencent.kuikly.a2ui.extensions.table
 
 import kotlin.test.Test
+import com.tencent.kuikly.a2ui.theme.A2UIThemeResolver
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
 
 class A2UITableDataTest {
+    @Test fun sourceOptionColorsRejectNonTokensWhileInternalHexConversionStillWorks() {
+        val surface = A2UIThemeResolver()
+        for (invalid in listOf("#123456", "#80123456", "4281558681", "red", "rgb(1,2,3)", "missing_token")) {
+            assertFailsWith<IllegalArgumentException> { surface.resolveColor(invalid) }
+        }
+        assertEquals(0xFF123456L, A2UITableData.color("#123456", 0L, surface))
+        assertEquals(0x80123456L, A2UITableData.color("#80123456", 0L, surface))
+    }
+
+    @Test fun surfaceOptionsResolveTokensAndDimensionsAtEachRefresh() {
+        val surface = A2UIThemeResolver()
+        surface.patch("""{"shape":{"tableRowHeight":52},"colors":{"table_header_bg":{"light":"#123456","dark":"#123456"},"table_stripe_bg":{"light":"#654321","dark":"#654321"}}}""")
+        val source = mapOf("headerBackgroundColor" to "table_stripe_bg")
+        val first = A2UITableOptions.from(source, surface)
+        assertEquals(52f, first.rowHeight)
+        assertEquals(0xFF654321L, first.headerColor)
+        assertEquals(0xFF654321L, first.stripeColor)
+        surface.patch("""{"colors":{"table_stripe_bg":{"light":"#ABCDEF","dark":"#ABCDEF"}}}""")
+        val second = A2UITableOptions.from(source, surface)
+        assertEquals(0xFFABCDEFL, second.headerColor)
+        assertEquals(first.rowHeight, second.rowHeight)
+        assertEquals(36f, A2UITableOptions.from(mapOf("rowHeight" to 36), surface).rowHeight)
+        assertEquals(0xFF112233L, A2UITableData.color("#112233", 0L, surface))
+        assertEquals(7L, A2UITableData.color("invalid", 7L, surface))
+    }
+
     @Test fun stringsKeepOrderAndPreserveEmptyZeroFalseAndSpecialText() {
         val input = listOf(listOf("", "0", "false"), listOf("12.50", "张三", "a\tb\nc"))
         assertEquals(input, A2UITableData.rows(input, 3, "—"))
@@ -73,10 +101,12 @@ class A2UITableDataTest {
     }
 
     @Test fun optionsRetainDisplayFlagsBoundsAndColors() {
+        val surface = A2UIThemeResolver()
+        surface.patch("""{"colors":{"table_header_bg":{"light":"#123456","dark":"#123456"},"table_stripe_bg":{"light":"#80123456","dark":"#80123456"}}}""")
         val options = A2UITableOptions.from(mapOf("rowHeight" to -1, "headerHeight" to 200,
             "cellPadding" to 33, "showHeader" to false, "fixedHeader" to false, "bordered" to false,
             "striped" to true, "emptyText" to "Empty", "emptyCellText" to "?",
-            "headerBackgroundColor" to "#123456", "stripeColor" to "#80123456"))
+            "headerBackgroundColor" to "table_header_bg", "stripeColor" to "table_stripe_bg"), surface)
         assertEquals(44f, options.rowHeight)
         assertEquals(200f, options.headerHeight)
         assertEquals(8f, options.cellPadding)
@@ -88,6 +118,6 @@ class A2UITableDataTest {
         assertEquals("?", options.emptyCellText)
         assertEquals(0xFF123456L, options.headerColor)
         assertEquals(0x80123456L, options.stripeColor)
-        assertEquals(0xFFF9FAFBL, A2UITableOptions.from(mapOf("stripeColor" to "red")).stripeColor)
+        assertEquals(A2UITableOptions.from(null, surface).stripeColor, A2UITableOptions.from(mapOf("stripeColor" to "red"), surface).stripeColor)
     }
 }

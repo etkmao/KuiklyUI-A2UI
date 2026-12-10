@@ -1,6 +1,6 @@
 {
-  "name": "极端色 · 纯黑 primaryColor 可读性",
-  "description": "theme.primaryColor='#000000' 纯黑。用于目视验证 Primary Button 白色文字在黑底上仍可读，Slider 进度色不与轨道混淆。",
+  "name": "品牌色可读性 · 深色 token 作为 Slider 品牌角色",
+  "description": "theme.primaryColor='components_button_primary' 将该深色 token 值用于 brand_primary，仅验证 Slider 进度与轨道对比；该值并非纯黑，Primary Button 仍使用独立的 components_button_primary/title。",
   "messages": [
     {
       "version": "v0.9",
@@ -8,7 +8,7 @@
         "surfaceId": "theme-ext-1",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#000000"
+          "primaryColor": "components_button_primary"
         }
       }
     },
@@ -26,15 +26,15 @@
           {
             "id": "hint",
             "component": "Text",
-            "text": "theme.primaryColor=#000000（纯黑）。目视验证：Primary Button 背景黑、文字仍可读；Slider progressColor 黑色，与浅色轨道对比清晰。",
+            "text": "theme.primaryColor=components_button_primary 将深色值用于 brand_primary，仅观察 Slider 进度与浅色轨道的对比。Primary Button 保持独立角色，不能将该 token 称为纯黑。",
             "variant": "caption"
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（黑底白字应可读）" },
+          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（独立组件 token，不受单主色修改）" },
           {
             "id": "slider",
             "component": "Slider",
-            "label": "Slider 进度色应为纯黑",
+            "label": "Slider 进度使用 components_button_primary 的深色值",
             "min": 0,
             "max": 100,
             "value": { "path": "/level" }

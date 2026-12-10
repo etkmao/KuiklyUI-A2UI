@@ -73,7 +73,7 @@ struct ThemeDemoPage {
     {
       title: '主题色渲染（primaryColor）',
       entries: [
-        { dir: '01_primary_color_basic', name: 'primaryColor 一次性染色多组件', description: 'Button primary / Slider progressColor / Tabs 选中态 / CheckBox / ChoicePicker 等均应统一为主题色', color: '#E91E63' }
+        { dir: '01_primary_color_basic', name: 'primaryColor 品牌角色与组件角色独立', description: '旧 primaryColor 仅覆盖 brand_primary，Slider / CheckBox 使用品牌色；Button / Tabs / ChoicePicker 保持独立组件 token', color: '#E91E63' }
       ]
     },
     {
@@ -89,27 +89,27 @@ struct ThemeDemoPage {
       ]
     },
     {
-      title: '非法值 fallback（Invalid Fallback）',
+      title: '非法 token（Invalid Tokens）',
       entries: [
-        { dir: '04_invalid_color_fallback', name: 'primaryColor 非法值应回退默认', description: '非 hex / 3 位 / 8 位 / 缺 # / 非 hex 字符 / 空串 均应回退 #00BFFF，大写 6 位 hex 作为正向对照', color: '#E74C3C' }
+        { dir: '04_invalid_color_fallback', name: 'primaryColor 非法 token 应被拒绝', description: '连字符 / 数字开头 / 点号 / 大写 / 空格 / 空串均应被拒绝，basic_function_red 作为已知 token 正向对照', color: '#E74C3C' }
       ]
     },
     {
       title: '默认主题（Default）',
       entries: [
-        { dir: '05_default_no_theme', name: 'createSurface 不带 theme', description: 'theme 属可选。未携带时，primaryColor 走协议默认值 #00BFFF（浅蓝）', color: '#00BFFF' }
+        { dir: '05_default_no_theme', name: 'createSurface 不带 theme', description: 'theme 属可选。未携带时，按钮继承 components_button_primary，Slider 继承 brand_primary', color: '#00BFFF' }
       ]
     },
     {
       title: '极端色（Extreme Colors）',
       entries: [
-        { dir: '06_extreme_colors', name: 'primaryColor 极端色可读性', description: '纯黑 / 纯白 primaryColor 目视验证，暴露主题色对比度不当时的观感（不代表实现缺陷）', color: '#000000' }
+        { dir: '06_extreme_colors', name: 'Slider 品牌角色深浅色可读性', description: '仅观察 Slider 品牌进度与轨道的深浅色对比；按钮保持独立组件 token，深色值不等于纯黑', color: '#000000' }
       ]
     },
     {
       title: 'Button variant 隔离（Regression）',
       entries: [
-        { dir: '07_button_variant_isolation', name: '仅 primary variant 应被染色', description: '同一主题下 primary / default / borderless 并列，验证仅 primary 背景应用主题色，其他 variant 不被误染', color: '#E91E63' }
+        { dir: '07_button_variant_isolation', name: '各 Button variant 不受品牌单主色染色', description: '品牌角色修改不染色任何 Button variant；primary / default / borderless 各自继承独立背景和标题 token', color: '#E91E63' }
       ]
     },
     {

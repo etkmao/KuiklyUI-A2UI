@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 import argparse
 import ast
+import copy
 import json
 import re
 from pathlib import Path
 
-from migrate_formal_demo_v1_0 import migrate_messages
+from migrate_formal_demo_v1_0 import migrate_messages, validate_color_tokens
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
@@ -64,18 +65,13 @@ def inspect_messages(relative, messages):
     for message in messages:
         if "createSurface" in message and not message["createSurface"].get("catalogId"):
             raise ValueError(f"Missing inline catalogId: {relative}")
+    validate_color_tokens(messages, relative)
 
 
-def migrate_file(relative):
-    path = ROOT / relative
-    source = path.read_text(encoding="utf-8")
-    records, messages = extract(relative, source)
-    if all(message.get("version") == "1.0" for message in messages):
-        inspect_messages(relative, messages)
-        return len(messages)
-    if any(message.get("version") not in {"v0.9", "v0.9.1"} for message in messages):
-        raise ValueError(f"Mixed-version source literals: {relative}")
-    output = migrate_messages(messages)
+def encode_messages(relative, source, records, output):
+    path = Path(relative)
+    if sum(record[3] for record in records) != len(output):
+        raise ValueError(f"Inline envelope count changed: {relative}")
     patches = []
     for start, end, index, count, is_array, indent, closing_indent in records:
         document = output[index:index + count] if is_array else output[index]
@@ -98,11 +94,67 @@ def migrate_file(relative):
     _, decoded = extract(relative, updated)
     if decoded != output:
         raise ValueError(f"Language literal encoding changed the generated JSON: {relative}")
+    inspect_messages(relative, decoded)
+    return updated
+
+
+def write_messages(relative, source, records, output):
+    path = ROOT / relative
+    updated = encode_messages(relative, source, records, output)
     if path.read_text(encoding="utf-8") != source:
         raise ValueError(f"Concurrent source edit: {relative}")
-    inspect_messages(relative, decoded)
-    path.write_text(updated, encoding="utf-8")
+    if updated != source:
+        path.write_text(updated, encoding="utf-8")
     return len(output)
+
+
+def migrate_file(relative):
+    source = (ROOT / relative).read_text(encoding="utf-8")
+    records, messages = extract(relative, source)
+    if all(message.get("version") == "1.0" for message in messages):
+        inspect_messages(relative, messages)
+        return len(messages)
+    if any(message.get("version") not in {"v0.9", "v0.9.1"} for message in messages):
+        raise ValueError(f"Mixed-version source literals: {relative}")
+    return write_messages(relative, source, records, migrate_messages(messages))
+
+
+def merge_template_colors(reference, current):
+    if isinstance(reference, dict) and isinstance(current, dict):
+        result = copy.deepcopy(current)
+        for key, value in reference.items():
+            if key == "color" or key.lower().endswith("color"):
+                result[key] = copy.deepcopy(value)
+            elif key in current:
+                result[key] = merge_template_colors(value, current[key])
+        return result
+    if isinstance(reference, list) and isinstance(current, list):
+        if len(reference) != len(current):
+            raise ValueError("Canonical card template structure requires explicit review")
+        return [merge_template_colors(value, item) for value, item in zip(reference, current)]
+    return copy.deepcopy(current)
+
+
+def sync_card_templates(check=False):
+    groups = ((FILES[9], (FILES[0], FILES[3], FILES[6]), 40),
+              (FILES[2], (FILES[4], FILES[8]), 2))
+    for canonical, targets, count in groups:
+        source = (ROOT / canonical).read_text(encoding="utf-8")
+        _, reference = extract(canonical, source)
+        inspect_messages(canonical, reference)
+        if len(reference) != count:
+            raise ValueError(f"Unexpected canonical card envelope count: {canonical}")
+        for relative in targets:
+            source = (ROOT / relative).read_text(encoding="utf-8")
+            records, messages = extract(relative, source)
+            output = merge_template_colors(reference, messages)
+            inspect_messages(relative, output)
+            if messages == output:
+                continue
+            if check:
+                raise ValueError(f"Canonical card templates are stale: {relative}")
+            write_messages(relative, source, records, output)
+    print("20 NativePage and one BothPages canonical token-only cards synchronized across Android/iOS/OHOS")
 
 
 def streams():
@@ -150,6 +202,7 @@ def main():
     if args.streams_json:
         print(json.dumps(streams(), ensure_ascii=False))
         return
+    sync_card_templates(check=args.check)
     if not args.check:
         total = sum(migrate_file(relative) for relative in FILES)
         if total != 178:

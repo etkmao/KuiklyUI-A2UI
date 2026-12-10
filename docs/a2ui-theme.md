@@ -1,0 +1,361 @@
+# A2UI 主题、设计 token 与日夜模式
+
+## 1. 方案与配置约定
+
+采用“全局完整默认主题 + surface 稀疏增量主题 + 全局日夜模式 + 渲染时颜色 token 解析”。`tokens.json` 与 SDK 的 `A2UIThemeDefaults.JSON` 一致，包含全部内置配置；保留最初提供的 27 个颜色 token、7 个排版角色和 43 个 shape 字段，追加此前缺失的视觉参数，不另造别名替代原 token。
+
+- `colors.<token>.light/dark` 保存实际颜色，限定 `#RRGGBB` 或 `#AARRGGBB`；八位格式为 ARGB。
+- `typography.<role>` 保存字号、绝对行高、数字字重、颜色 token、字体和字间距。
+- `shape` 保存尺寸、内外边距、圆角、线宽、透明度等，以及 `tabsStyle`。
+- 所有尺寸使用 Kuikly 逻辑单位；行高是绝对值，不是倍数。字重为 100～900，步长 100。透明度为 0～1；0 是有效覆盖值。
+- 颜色名称使用开放的 snake_case 标识符，匹配 `^[a-z][a-z0-9_]*$`，不能使用固定枚举，因为 surface 可新增自有 token。
+- 默认主题全量替换，必须提供全部 SDK 内置叶子字段；使用 `tokens.json` 作为完整配置起点。
+- surface 主题逐叶子增量更新；多次调用累计已设置字段，未传字段不变。`null` 删除相应覆盖及其子字段，恢复继承。`clearTheme()` 清除全部 surface 覆盖。
+- 已有颜色 token 可以仅覆盖一个模式；新增自有颜色 token 必须在有效配置中同时拥有 `light`、`dark`。
+- surface 可以新增自有字段，自定义组件通过 resolver 的 `value(path)` 读取；未知字段不会自动映射成原生属性。
+- 配置先解析和完整校验，再提交；错误配置不会部分保存。源颜色错误包含组件和属性路径诊断，不静默降为透明色。
+
+### 日夜示例的重要说明
+
+为保留原始设计示例，本文件中 `light`、`dark` 暂时相同，新增颜色也没有未经确认的夜间设计值。因此模式切换链路可以运行，但仅切换模式不会自动把白色改成黑色。客户端应在完整默认主题或 surface 增量中填写真实夜间色值；SDK 不做反色、调亮或颜色猜测。
+
+## 2. 接口与生命周期
+
+| 作用域 | 接口 | 语义 |
+|---|---|---|
+| 共享 Kotlin 核心 | `A2UITheme.setDefaultTheme(designTokensJson)` | 设置完整全局默认主题，仅一个 JSON 字符串参数 |
+| 共享 Kotlin 核心 | `A2UITheme.setColorMode(mode)` | 全局切换 `light` 或 `dark` |
+| 协议 adapter | `setTheme(designTokensJson)` / `clearTheme()` / `refreshTheme()` | 返回已有节点的属性更新，便于宿主提交 |
+| Native surface | `surfaceView.setTheme(designTokensJson)` / `clearTheme()` | 指定当前 surface 的增量主题 |
+| Android / iOS / HarmonyOS | 各渲染 SDK 的 `A2UITheme.setDefaultTheme` / `setColorMode` | 三端统一全局入口，不要求已有 surface |
+| Kuikly 内嵌 surface | `A2UISurfaceDSLView.setTheme` / `clearTheme`，初始化 `designTokensJson` | 与 Native 入口使用同一解析和继承规则 |
+| Native 初始化 | `configJson.designTokensJson` | 值为同一份配置的 JSON 字符串，不拆主题和设计颜色参数 |
+
+直接调用共享核心 setter 时应位于 Kuikly Context Thread；Native 入口负责调度。全局变化通知每个活动 DSL bridge，调度到对应宿主上下文执行更新、布局和 UI flush。bridge 销毁时移除监听并取消待执行刷新。首次创建之前的 surface 配置暂存为稀疏增量，初始化完成后移交 adapter，不保存一份合并默认配置。
+
+HarmonyOS 的全局 API 在 ArkTS 全局 store 中只暂存一份默认 JSON 和模式，通过 `A2UIBridgeModule` 的标准保活回调送到共享核心，不依赖额外 NAPI 导出。没有 surface 时可先设置；Native／业务 Pager 内嵌 surface 初始化后立即订阅当前值，页面和 surface 销毁时退订并释放 callback。完整配置校验在回调到达 Context Thread 后执行，错误通过 `onError` 异步报告；核心不提交非法配置。
+
+删除协议 surface 会清除该 surface 的增量；宿主主动 reset stream 时若保持主题，只传递稀疏覆盖快照，不能复制完整默认主题。此客户端配置能力不恢复 strict v1.0 的 `createSurface.theme` 协议字段。
+
+### 存储与优先级
+
+| 对象 | 保存内容 |
+|---|---|
+| 全局 | 完整默认主题、模式和配置版本；SDK 自带完整默认值 |
+| 每个 surface | 仅显式传入的覆盖叶子和本地版本；不合并、不缓存一份完整默认主题 |
+| 原始组件定义 | 保留颜色 token 和绑定表达式，不能永久替换为首次解析的 ARGB |
+| 渲染节点 | 最终绘制属性及共享 resolver 引用；引用不透传到 Native 属性序列化 |
+
+读取路径为 **A2UI JSON 显式样式 → surface 主题 → 全局默认**。颜色按当前模式读取 `colors.<token>.<mode>`，surface 只覆盖 dark 时，light 继续继承默认。默认更新后，未覆盖字段立即使用新值。
+
+刷新只更新视觉属性，提交物化节点快照，不重新注册动作、初始化数据、销毁重建组件或重放协议。普通节点、模板实例、表单 label / error、选项、Tab 标题、打开的 Modal 等均纳入更新；保留输入、选中、Tab、禁用及弹窗状态。重复设置相同配置不重复刷新。
+
+## 3. Catalog 与 A2UI JSON
+
+项目尚未正式发布，直接修改现有 Kuikly Catalog，不新增兼容分支、不保留 hex / ARGB / 颜色关键词，不更换 catalogId。同步 Catalog 合同副本、生成提示、演示资产和测试；官方协议快照不修改。
+
+- A2UI 中 `color`、`backgroundColor`、`borderColor`、`progressColor`、阴影颜色、渐变 stops、Chart 系列色、Table options 颜色等，均填写裸 token 名。
+- `typography.body.color` 等配置也引用 token；实际颜色只出现在设计配置的 `colors` 中。
+- 绑定结果必须仍是 token。求值顺序：绑定求值 → token 查找 → 当前模式颜色 → 平台转换／结构序列化。
+- 结构化边框、阴影、渐变优先。保留的边框简写必须以 token 表达颜色，例如 `1 solid card_border`。具体允许的结构以 Catalog 为准。
+- `basic_transparent` 用于透明色，不能在源 A2UI JSON 中继续写 `transparent`。
+- 内部 renderer 仍可消费已解析的 hex / ARGB，这是内部颜色转换，不属于源协议兼容。
+- 对未知 token 输出诊断；不自动补造颜色，不将拼写错误变成透明色。
+
+## 4. 全部颜色 token 中文说明
+
+下表中的“直接对齐”表示存在明确消费点；“业务扩展”表示当前没有统一默认角色，但允许源 JSON / 自定义组件引用。补充色的数值属于实现起点，仍需由设计确认。
+
+### 4.1 原始 27 个颜色 token
+
+| Token | 中文解释 | 对齐与消费说明 |
+|---|---|---|
+| `basic_bg_primary` | 一级页面／surface 背景 | surface 根容器背景，直接对齐 |
+| `basic_bg_secondary` | 二级页面／区域背景 | 业务区域背景，当前无统一二级页面组件 |
+| `basic_container_primary` | 一级容器背景 | Card、输入外层／弹窗／表格普通行等容器 |
+| `basic_container_secondary` | 二级容器背景 | 业务次级容器，可显式引用 |
+| `basic_container_tertiary` | 三级容器背景 | 业务扩展，当前无统一默认消费点 |
+| `basic_container_quaternary` | 四级容器背景 | 业务扩展，当前无统一默认消费点 |
+| `basic_text_primary` | 主要文字色 | 正文、标题、输入值、表单 label 等 |
+| `basic_text_secondary` | 次要文字色 | 辅助文字、图标、图表图例等 |
+| `basic_text_tertiary` | 第三级弱化文字色 | 输入 placeholder 等 |
+| `basic_text_quaternary` | 第四级弱化文字色 | 业务扩展，当前无统一默认消费点 |
+| `basic_text_quinary` | 第五级弱化文字色 | 业务扩展，当前无统一默认消费点 |
+| `basic_text_disabled` | 禁用文字色 | 业务可引用；当前按钮主要以整体透明度实现禁用 |
+| `basic_text_brand` | 品牌强调文字色 | 小标签／品牌文字 |
+| `basic_text_link` | 链接文字色 | Markdown 链接 |
+| `basic_function_green` | 成功／正向状态色 | 业务状态，当前无统一成功组件 |
+| `basic_function_orange` | 警告／提醒状态色 | 业务状态，当前无统一警告组件 |
+| `basic_function_blue` | 信息／提示状态色 | 业务状态，当前无统一信息组件 |
+| `basic_function_red` | 错误／危险状态色 | 校验提示和错误边框 |
+| `basic_divider_default` | 默认分割线色 | Divider、图表网格 |
+| `basic_divider_soft` | 柔和／次级分割线色 | 图表坐标轴、业务次级分隔 |
+| `components_button_primary` | 主按钮背景色 | primary Button |
+| `components_button_primary_title` | 主按钮标题色 | 主按钮文字、复选框勾选标记 |
+| `components_button_gray` | 灰色／次级按钮背景 | default Button，仅代表背景 |
+| `card_border` | 卡片边框色 | Card outline |
+| `brand_primary` | 品牌主色／通用选中强调色 | Slider 进度、CheckBox 选中色；不替代主按钮专属色 |
+| `tabs_track` | 胶囊 Tabs 轨道背景 | `segmented` 样式；下划线样式不用轨道 |
+| `checkbox_off` | 未选中复选框色 | CheckBox 未选中边框 |
+
+### 4.2 补充颜色 token
+
+| Token | 中文解释 | 消费位置 |
+|---|---|---|
+| `basic_transparent` | 完全透明色 | 无背景、清除边框／阴影等 |
+| `components_button_gray_title` | 次级按钮标题色 | default Button 内部标题 |
+| `components_button_gray_border` | 次级按钮边框色 | default Button outline |
+| `components_button_borderless_title` | 无边框按钮标题色 | borderless Button |
+| `components_input_bg` | 输入框背景色 | TextField、DateTimeInput、选项搜索 |
+| `components_input_border` | 默认输入边框色 | 输入框及选项搜索 |
+| `components_input_border_focus` | 输入聚焦边框色 | 预留聚焦态角色，宿主需提供完整聚焦事件消费 |
+| `components_choice_selected_bg` | 选中选项背景／强调色 | ChoicePicker 选中 chip / 标记 |
+| `components_choice_selected_title` | 选中选项文字色 | ChoicePicker 选中 chip 标题 |
+| `components_choice_unselected_bg` | 未选中选项背景色 | ChoicePicker 未选中 chip |
+| `components_choice_unselected_title` | 未选中选项文字色 | ChoicePicker 普通标题 |
+| `components_choice_unselected_border` | 未选中选项边框色 | ChoicePicker outline / 标记 |
+| `components_tabs_selected_bg` | 选中 Tab 胶囊背景色 | segmented Tabs |
+| `components_tabs_selected_title` | 选中 Tab 标题色 | Tabs 两种样式 |
+| `components_tabs_unselected_title` | 未选中 Tab 标题色 | Tabs 两种样式 |
+| `card_shadow` | 卡片阴影基础颜色 | 与卡片当前模式阴影透明度共同计算 |
+| `modal_scrim` | 弹窗遮罩颜色及透明度 | Modal overlay |
+| `markdown_code_text` | Markdown 代码文字色 | code 样式 |
+| `slider_track` | Slider 未完成轨道色 | Slider track |
+| `slider_thumb` | Slider 滑块色 | Slider thumb |
+| `table_header_bg` | 表格表头背景色 | Table 默认 options |
+| `table_stripe_bg` | 表格交替条纹背景色 | Table striped rows |
+| `table_border` | 表格边框色 | Table outline / cell border |
+| `chart_series_1` | 图表第一系列色 | 默认六色调色板第 1 项 |
+| `chart_series_2` | 图表第二系列色 | 默认六色调色板第 2 项 |
+| `chart_series_3` | 图表第三系列色 | 默认六色调色板第 3 项 |
+| `chart_series_4` | 图表第四系列色 | 默认六色调色板第 4 项 |
+| `chart_series_5` | 图表第五系列色 | 默认六色调色板第 5 项 |
+| `chart_series_6` | 图表第六系列色 | 默认六色调色板第 6 项 |
+
+## 5. 全部 typography token 中文说明
+
+### 字段说明
+
+| 字段 | 中文解释 | 约束 |
+|---|---|---|
+| `size` | 字号 | 正的逻辑尺寸 |
+| `lineHeight` | 绝对行高 | 正的逻辑尺寸，不是字号倍数 |
+| `weight` | 字重 | 100～900，步长 100，400 为常规字重 |
+| `color` | 文字颜色 token | 裸颜色 token，按全局模式解析 |
+| `fontFamily` | 字体族 | 空字符串表示系统默认；实际字体需客户端提供 |
+| `letterSpacing` | 字间距 | 逻辑尺寸；平台字体实现存在差异 |
+
+### 样式角色
+
+| Token | 中文解释 | 默认字号 / 行高 / 字重 | 默认颜色 token |
+|---|---|---|---|
+| `body` | 正文 | 11 / 17.05 / 400 | `basic_text_primary` |
+| `h1` | 一级标题 | 45 / 45 / 400 | `basic_text_primary` |
+| `h2` | 二级标题 | 25 / 25 / 400 | `basic_text_primary` |
+| `h3` | 三级标题 | 19 / 19 / 400 | `basic_text_primary` |
+| `h4` | 四级标题 | 13 / 20.15 / 400 | `basic_text_primary` |
+| `h5` | 五级标题 | 10 / 15.5 / 400 | `basic_text_primary` |
+| `caption` | 说明／注释 | 9 / 13.95 / 400 | `basic_text_primary` |
+| `h6` | 六级 Markdown 标题（补） | 9 / 13.95 / 400 | `basic_text_primary` |
+| `fieldLabel` | 表单持久标签（补） | 11 / 17.05 / 400 | `basic_text_primary` |
+| `fieldHint` | 表单校验提示（补） | 9 / 13.95 / 400 | `basic_function_red` |
+| `input` | 输入值样式（补） | 11 / 17.05 / 400 | `basic_text_primary` |
+| `code` | Markdown 代码样式（补） | 11 / 17.05 / 400 | `markdown_code_text` |
+| `tableHeader` | 表格表头文字（补） | 11 / 17.05 / 600 | `basic_text_primary` |
+| `tableCell` | 表格单元格文字（补） | 11 / 17.05 / 400 | `basic_text_primary` |
+| `chartTitle` | 图表标题（补） | 13 / 20.15 / 600 | `basic_text_primary` |
+| `chartLegend` | 图表图例（补） | 9 / 13.95 / 400 | `basic_text_secondary` |
+
+除 `code.fontFamily=monospace` 外默认字体为空，所有角色默认字间距为 0。按钮、chip、Tab 和小标签使用原 `shape` 中的独立标题字段，不额外引入一套同名排版别名。`Text.variant=labelSmall` 是带背景小标签，不用于自动生成的表单 label。
+
+## 6. 全部 shape token 中文说明
+
+### 6.1 原始 Card / Button 字段
+
+| Token | 中文解释 | 默认值 |
+|---|---|---:|
+| `cardCornerRadius` | 卡片圆角半径 | 18 |
+| `cardPadding` | 卡片内边距 | 0 |
+| `cardContentSpacing` | 卡片内容项间距 | 0 |
+| `cardBorderWidth` | 卡片边框宽度 | 1 |
+| `cardShadowOpacityLight` | 日间卡片阴影透明度 | 0 |
+| `cardShadowOpacityDark` | 夜间卡片阴影透明度 | 0 |
+| `buttonCornerRadius` | 按钮圆角半径 | 8 |
+| `buttonPaddingVertical` | 按钮上下内边距 | 8 |
+| `buttonPaddingHorizontal` | 按钮左右内边距 | 13 |
+| `buttonTitleSize` | 按钮标题字号 | 11 |
+| `buttonTitleLineHeight` | 按钮标题绝对行高 | 17.05 |
+| `buttonTitleWeight` | 按钮标题字重 | 400 |
+
+### 6.2 原始 Choice chip / Label 字段
+
+| Token | 中文解释 | 默认值 |
+|---|---|---:|
+| `choiceChipCornerRadius` | 选项胶囊圆角半径 | 6 |
+| `choiceChipPaddingVertical` | 选项胶囊上下内边距 | 5 |
+| `choiceChipPaddingHorizontal` | 选项胶囊左右内边距 | 10 |
+| `choiceChipTitleSize` | 选项胶囊标题字号 | 10 |
+| `choiceChipTitleLineHeight` | 选项胶囊标题绝对行高 | 15.5 |
+| `choiceChipTitleWeight` | 选项胶囊标题字重 | 400 |
+| `choiceChipGap` | 相邻 chip 水平／换行间距 | 6 |
+| `labelSmallTitleSize` | 小标签标题字号 | 9 |
+| `labelSmallTitleLineHeight` | 小标签标题绝对行高 | 13.95 |
+| `labelSmallPaddingVertical` | 小标签上下内边距 | 3 |
+| `labelSmallPaddingHorizontal` | 小标签左右内边距 | 7 |
+| `labelSmallCornerRadius` | 小标签圆角半径 | 5 |
+| `labelTitleWeight` | 小标签标题字重 | 400 |
+| `labelBackgroundOpacity` | 小标签背景颜色透明度，不是整体透明度 | 0.09 |
+
+### 6.3 原始 Tabs / CheckBox / TextField / Divider 字段
+
+| Token | 中文解释 | 默认值 |
+|---|---|---:|
+| `tabsHeight` | Tab 标题轨道高度，不包括内容区域 | 29.5 |
+| `tabsTrackPadding` | 胶囊 Tabs 轨道内边距 | 3 |
+| `tabsTrackCornerRadius` | 胶囊 Tabs 轨道圆角 | 7 |
+| `tabsPillCornerRadius` | 选中胶囊圆角 | 5 |
+| `tabsTitleSize` | Tab 标题字号 | 10 |
+| `tabsTitleWeight` | Tab 标题字重 | 400 |
+| `checkBoxSize` | 复选框外部宽高 | 14 |
+| `textFieldCornerRadius` | 单行输入圆角 | 8 |
+| `textFieldMinHeight` | 单行输入最小高度 | 35 |
+| `textFieldPaddingVertical` | 单行输入上下内边距 | 8 |
+| `textFieldPaddingHorizontal` | 单行输入左右内边距 | 11 |
+| `textFieldBorderWidth` | 输入边框宽度 | 1 |
+| `textFieldLongCornerRadius` | 多行输入圆角 | 0 |
+| `textFieldLongHeight` | 多行输入固定高度 | 116 |
+| `textFieldLongPadding` | 多行输入内边距 | 0 |
+| `textFieldAccessorySize` | 输入附属图标尺寸 | 14 |
+| `dividerThickness` | 分割线厚度，横线高度／竖线宽度 | 1 |
+
+### 6.4 补充通用间距、状态和描边
+
+| Token | 中文解释 | 默认值 |
+|---|---|---:|
+| `leafMargin` | 普通叶子外边距，Card／Button 内部避免重复叠加 | 8 |
+| `rowGap` | Row 主轴子项间距 | 0 |
+| `columnGap` | Column 主轴子项间距 | 0 |
+| `rowPadding` | Row 默认内边距 | 0 |
+| `columnPadding` | Column 默认内边距 | 0 |
+| `listPadding` | List 默认内边距 | 0 |
+| `listItemGap` | List 子项间距 | 0 |
+| `dividerMargin` | 分割线两侧间距 | 8 |
+| `fieldLabelGap` | 表单 label 与控件间距 | 4 |
+| `fieldHintGap` | 错误提示与控件间距 | 4 |
+| `buttonBorderWidth` | 次级按钮边框宽度 | 1 |
+| `buttonDisabledOpacity` | 禁用按钮整体透明度，保留显式透明度乘数 | 0.4 |
+| `cardShadowOffsetX` | 卡片阴影水平偏移 | 0 |
+| `cardShadowOffsetY` | 卡片阴影垂直偏移 | 1 |
+| `cardShadowRadius` | 卡片阴影模糊半径 | 2 |
+| `checkBoxCornerRadius` | 复选框圆角半径 | 3 |
+| `checkBoxBorderWidth` | 复选框未选中边框宽度 | 1 |
+| `checkBoxLabelGap` | 复选框与标签间距 | 8 |
+| `textFieldLongMinHeight` | 多行输入最小高度约束 | 35 |
+| `textFieldAccessorySpacing` | 日期／输入图标与文字间距 | 8 |
+| `dividerVerticalFallbackHeight` | 竖分割线首次布局回退高度，随后跟随父布局 | 35 |
+
+### 6.5 补充 Tabs 样式
+
+| Token | 中文解释 | 默认值 |
+|---|---|---|
+| `tabsStyle` | Tabs 外观：`segmented` 胶囊或 `underline` 下划线 | `segmented` |
+| `tabsTitleLineHeight` | Tab 标题绝对行高 | 15.5 |
+| `tabsHeaderPaddingHorizontal` | 下划线 Tab 标题左右内边距 | 16 |
+| `tabsHeaderPaddingTop` | 下划线 Tab 标题顶部内边距 | 10 |
+| `tabsHeaderPaddingBottom` | 下划线 Tab 标题底部内边距 | 0 |
+| `tabsIndicatorSpacing` | 下划线与标题间距 | 6 |
+| `tabsIndicatorHeight` | 下划线指示器厚度 | 2 |
+
+`tabsTrack*`、`tabsPillCornerRadius` 仅在 `segmented` 生效；`tabsHeaderPadding*`、`tabsIndicator*` 仅在 `underline` 生效。两种结构保持一致以支持原地切换，保留当前选中 Tab。
+
+### 6.6 补充 Icon / Image / Slider / Media
+
+| Token | 中文解释 | 默认值 |
+|---|---|---:|
+| `iconSize` | 图标外部尺寸 | 24 |
+| `iconGlyphSize` | 字符图标字号 | 20 |
+| `imageAvatarSize` | 头像宽高 | 40 |
+| `imageAvatarCornerRadius` | 头像圆角 | 20 |
+| `imageCornerRadius` | 其他图片默认圆角 | 0 |
+| `imageRowSize` | Row 中普通 feature 图片宽高 | 100 |
+| `imageLargeRowSize` | Row 中 largeFeature 图片宽高 | 150 |
+| `imageSmallMaxWidth` | smallFeature 自动尺寸最大宽度 | 100 |
+| `imageSmallMaxHeight` | smallFeature 自动尺寸最大高度 | 100 |
+| `imageMediumMaxWidth` | mediumFeature 自动尺寸最大宽度 | 300 |
+| `imageMediumMaxHeight` | mediumFeature 自动尺寸最大高度 | 200 |
+| `imageLargeMaxHeight` | largeFeature 自动尺寸最大高度 | 400 |
+| `imageHeaderMaxHeight` | header 图片最大高度 | 200 |
+| `sliderHeight` | Slider 容器高度 | 40 |
+| `sliderTrackThickness` | Slider 轨道厚度 | 5 |
+| `sliderThumbSize` | Slider 滑块尺寸 | 10 |
+| `audioHeight` | 音频播放器容器高度 | 64 |
+| `videoHeight` | 视频播放器容器高度 | 200 |
+
+图片首次加载的 `1×1` 解码种子尺寸是技术参数，不是视觉 token。主题不能让首帧更新把已加载图片重置为这个种子尺寸。Slider 的范围、步进、数值属于数据语义，不作为主题覆盖。
+
+### 6.7 补充 Modal / Table / Chart
+
+| Token | 中文解释 | 默认值 |
+|---|---|---:|
+| `modalOuterPadding` | 弹窗遮罩内的左右安全边距 | 24 |
+| `modalRadius` | 弹窗内容圆角 | 12 |
+| `modalPadding` | 弹窗内容内边距 | 16 |
+| `modalHeaderPadding` | 弹窗内容顶部内边距 | 8 |
+| `modalMinHeight` | 弹窗最小内容高度 | 80 |
+| `modalCloseSize` | 弹窗关闭字符字号 | 24 |
+| `modalClosePaddingLeft` | 关闭按钮左内边距 | 12 |
+| `modalClosePadding` | 关闭按钮其余内边距 | 8 |
+| `tableRowHeight` | 表格默认数据行高度 | 44 |
+| `tableHeaderHeight` | 表格默认表头高度 | 44 |
+| `tableCellPadding` | 表格单元格内边距 | 8 |
+| `tableMinColumnWidth` | 表格默认最小列宽 | 80 |
+| `tableMaxHeight` | 表格默认视口最大高度 | 320 |
+| `tableBorderWidth` | 表格边框宽度 | 0.5 |
+| `chartHeight` | 图表默认容器高度 | 240 |
+| `chartFontSize` | 图表轴／数据标签字号 | 12 |
+| `chartLineWidth` | 图表线条宽度 | 2 |
+| `chartRingWidth` | 环形图环宽 | 40 |
+| `chartPointRadius` | 折线／面积图数据点半径 | 3 |
+| `chartScatterPointRadius` | 散点图数据点半径 | 4 |
+| `chartTitleGap` | 图表标题与图表间距 | 8 |
+| `chartPadding` | 图表标题区域左右内边距 | 12 |
+| `chartLegendPadding` | 图表图例区域内边距 | 8 |
+
+表格 options 和图表 options 的显式配置优先。列宽、数据、系列选择和滚动位置不能因单纯换色而重置；主题字体／间距变化需要重新布局时，应保持既有节点和交互状态。
+
+## 7. 对齐结论、已补项与平台边界
+
+### 可直接对齐
+
+Card 的圆角／内边距／边框／阴影透明度，Button 标题和内边距，Text 的 body / h1～h5 / caption，Choice chip，TextField 长短输入，Divider，CheckBox 外尺寸均有明确语义落点。原始示例数值取代旧官方固定推荐值，不保留一套字号 16 / Card padding 16 等默认与主题叠加。
+
+### 需要结构或消费能力补齐
+
+- Tabs 从仅下划线扩展为轨道胶囊，轨道和 pill token 得以实际使用。
+- `CheckBox` 增加可控容器边框、圆角、大小、颜色及刷新，勾选标记使用 Canvas 绘制，不依赖系统字符字体。`ChoicePicker` 的 checkbox 文字标记仍可能受字体影响，应与独立复选框区分。
+- 小标签通过 `labelSmall` 变体消费，不把 label 背景透明度作用于整个表单 label。
+- 阴影透明度为 0 时显式清除旧阴影；渐变与边框清理按样式来源，不比较固定旧默认值。
+- 自动生成的 label / error / options / Tab / Modal 子节点也从主题读取并参与更新。
+- Markdown、Slider、日期输入、媒体容器、Table、Chart 的默认色、尺寸、字体和间距已分离为对应 token。
+
+### 当前无默认消费／需要宿主支持
+
+原始背景层级、容器三级／四级、文字四级／五级、成功／警告／信息角色允许业务引用，但没有对应的统一组件状态，不为了“全部用到”误替其他颜色。`basic_text_disabled` 和 `components_input_border_focus` 可配置，但完整分态文字与聚焦边框需要宿主事件及状态消费；不能以此宣称所有平台控件状态已经一致。
+
+输入控件的字体、字重、行高、字间距按底层属性通道设置，具体是否完全生效由各端原生 Input / TextArea 实现决定。系统日期选择器只接受当前模式外观适配；键盘、原生音视频播放器内部控件不能仅靠这份 JSON 达到三端视觉一致。自定义字体必须由客户端注册。
+
+`hidden` 的零尺寸、图片解码种子、组件 ID／tag、数据校验边界、图表数据范围等属于技术或语义常量，不机械 token 化。
+
+## 8. 实施与验收
+
+实施顺序为主题核心 → 基础和辅助节点 → 三端与内嵌入口 → 扩展组件 → Catalog / 提示 / 演示资产 / 回归快照。验证覆盖：
+
+1. surface 只覆盖一个字段时只保存一个叶子；重复 patch 累计，`null` 删除，0 不丢失。
+2. 完整默认配置校验、非法更新原子性、自有字段和双模式自有颜色。
+3. 默认改变时未覆盖字段自动继承；全局模式对多个 resolver 生效。
+4. 已显示卡片不 CREATE / REMOVE、不重写 text / value，模板相对绑定、动作、输入数据、禁用及选中状态保持。
+5. 所有源颜色入口禁止具体颜色，未知 token 有诊断；内部已解析颜色允许重复消费。
+6. 阴影非零→零、字体／边框删除覆盖、Tabs 样式切换及系统控件边界。
+7. Catalog 正反例、资产迁移、真实 Kuikly 树渲染、图表／表格解析与主题视觉快照回归。
+
+构建结果以本次终端实际执行为准，不将 Swift 语法检查等同于完整构建，也不将 Android 测试通过等同于 HarmonyOS 设备视觉验证。

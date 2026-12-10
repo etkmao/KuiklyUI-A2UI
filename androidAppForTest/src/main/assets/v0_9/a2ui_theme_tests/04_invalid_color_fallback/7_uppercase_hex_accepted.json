@@ -1,6 +1,6 @@
 {
-  "name": "正向对照 · 大写 hex 应被接受",
-  "description": "theme.primaryColor='#E91E63' 全部大写 hex，符合 ^#[0-9a-fA-F]{6}$。作为 04 目录的正向对照，验证正则大小写均可接受。",
+  "name": "正向对照 · 已知 token 应被接受",
+  "description": "theme.primaryColor='basic_function_red' 是已定义的语义颜色 token，符合 ^[a-z][a-z0-9_]*$，作为非法 token 目录的正向对照。",
   "messages": [
     {
       "version": "v0.9",
@@ -8,7 +8,7 @@
         "surfaceId": "theme-inv-7",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#E91E63"
+          "primaryColor": "basic_function_red"
         }
       }
     },
@@ -26,11 +26,11 @@
           {
             "id": "hint",
             "component": "Text",
-            "text": "theme.primaryColor='#E91E63' 是合法 6 位大写 hex，应被接受。下方 Primary Button 背景应为品红 #E91E63，而不是默认浅蓝。",
+            "text": "theme.primaryColor='basic_function_red' 是已定义的合法 token，应被接受并用于 brand_primary。Primary Button 背景仍独立使用 components_button_primary，不受品牌单主色染色。",
             "variant": "caption"
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（背景应为品红 #E91E63）" }
+          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（独立 components_button_primary）" }
         ]
       }
     }

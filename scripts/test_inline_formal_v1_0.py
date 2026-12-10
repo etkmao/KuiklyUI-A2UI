@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from migrate_inline_formal_v1_0 import ROOT, FILES, COMPOSE, extract, streams
+from migrate_inline_formal_v1_0 import ROOT, FILES, COMPOSE, encode_messages, extract, merge_template_colors, streams, sync_card_templates
 
 
 class InlineFormalV10Test(unittest.TestCase):
@@ -52,6 +52,39 @@ class InlineFormalV10Test(unittest.TestCase):
         self.assertEqual(2, len(messages))
         self.assertEqual("compose_weather_surface", messages[0]["createSurface"]["surfaceId"])
         self.assertIn("protocolConfig(A2UIProtocolVersion.V1_0", source)
+
+    def test_canonical_templates_are_current_without_writing_files(self):
+        sync_card_templates(check=True)
+
+    def test_canonical_color_merge_preserves_platform_content_and_layout(self):
+        reference = [{"id": "title", "component": "Text", "text": "Weather", "styles": {"color": "basic_text_primary", "fontSize": 15}}]
+        current = [{"id": "title", "component": "Text", "text": "### Weather", "styles": {"color": "#FFFFFF", "fontSize": 18}}]
+        result = merge_template_colors(reference, current)
+        self.assertEqual("basic_text_primary", result[0]["styles"]["color"])
+        self.assertEqual("### Weather", result[0]["text"])
+        self.assertEqual(18, result[0]["styles"]["fontSize"])
+        self.assertEqual("#FFFFFF", current[0]["styles"]["color"])
+        self.assertEqual("Weather", reference[0]["text"])
+        with self.assertRaisesRegex(ValueError, "structure"):
+            merge_template_colors(reference, [])
+
+    def test_language_encoding_preserves_non_json_native_colors_and_escaping(self):
+        envelope = {"version": "1.0", "createSurface": {"surfaceId": "card-%SEQ%", "catalogId": "kuikly_a2ui_catalog_v1_0.json",
+                    "components": [{"id": "title", "component": "Text", "text": "quote ' and newline\n", "styles": {"color": "basic_text_primary"}}]}}
+        for relative in (FILES[0], FILES[3], FILES[6]):
+            with self.subTest(relative=relative):
+                literal = json.dumps(envelope, ensure_ascii=False, indent=2)
+                if relative.endswith(".ets"):
+                    source = "const TEST_JSON: string = '" + json.dumps(envelope).replace("\\", "\\\\").replace("'", "\\'") + "';\nconst nativeColor = '#FFFFFF';"
+                else:
+                    if relative.endswith(".swift"):
+                        literal = literal.replace("\\", "\\\\")
+                    source = 'val TEST_JSON = """\n' + literal + '\n"""\nval nativeColor = "#FFFFFF"'
+                records, messages = extract(relative, source)
+                updated = encode_messages(relative, source, records, messages)
+                self.assertEqual(messages, extract(relative, updated)[1])
+                self.assertEqual(source[source.index("nativeColor"):], updated[updated.index("nativeColor"):])
+                self.assertEqual(source.count("%SEQ%"), updated.count("%SEQ%"))
 
 
 if __name__ == "__main__":

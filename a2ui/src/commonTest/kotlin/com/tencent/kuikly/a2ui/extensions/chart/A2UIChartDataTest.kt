@@ -1,29 +1,60 @@
 package com.tencent.kuikly.a2ui.extensions.chart
 
 import kotlin.test.Test
+import com.tencent.kuikly.a2ui.theme.A2UIThemeResolver
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
 
 class A2UIChartDataTest {
+    @Test fun sourceColorsRejectHexArgbCssAndUnknownTokensButInternalHexRemainsSupported() {
+        val surface = A2UIThemeResolver()
+        for (invalid in listOf("#123456", "#80123456", "4281558681", "rgb(1,2,3)", "var(--brand)", "missing_token")) {
+            assertFailsWith<IllegalArgumentException> { surface.resolveColor(invalid) }
+        }
+        assertEquals(0xFF123456L, A2UIChartData.color("#123456", surface))
+        assertEquals(0x80123456L, A2UIChartData.color("#80123456", surface))
+    }
+
+    @Test fun surfacePaletteAndExplicitTokensRefreshWithoutChangingData() {
+        val surface = A2UIThemeResolver()
+        surface.patch("""{"colors":{"chart_series_1":{"light":"#123456","dark":"#123456"}}}""")
+        val data = listOf(mapOf("name" to "A", "points" to listOf(mapOf("x" to 1, "y" to 2, "color" to "chart_series_1"))))
+        val before = A2UIChartData.series(data, surface).single()
+        assertEquals(0xFF123456L, before.color)
+        assertEquals(before.color, before.points.single().color)
+        surface.patch("""{"colors":{"chart_series_1":{"light":"#ABCDEF","dark":"#ABCDEF"}}}""")
+        val after = A2UIChartData.series(data, surface).single()
+        assertEquals(0xFFABCDEFL, after.color)
+        assertEquals(before.points.map { it.x to it.y }, after.points.map { it.x to it.y })
+        assertEquals(0xFFABCDEFL, A2UIChartData.slices(listOf(mapOf("label" to "A", "value" to 2, "color" to "chart_series_1")), surface).single().color)
+        assertEquals(0xFF112233L, A2UIChartData.color("#112233", surface))
+        assertNull(A2UIChartData.color("invalid", surface))
+    }
+
     @Test fun sliceDataUsesLabelsValuesColorsAndDeterministicPalette() {
+        val surface = A2UIThemeResolver()
+        surface.patch("""{"colors":{"chart_series_1":{"light":"#123456","dark":"#123456"}}}""")
         val value = listOf(
-            mapOf("label" to "A", "value" to 12, "color" to "#123456"),
+            mapOf("label" to "A", "value" to 12, "color" to "chart_series_1"),
             mapOf("label" to "B", "value" to 7.5),
         )
-        val slices = A2UIChartData.slices(value)
+        val slices = A2UIChartData.slices(value, surface)
         assertEquals(listOf("A", "B"), slices.map { it.label })
         assertEquals(listOf(12f, 7.5f), slices.map { it.value })
         assertEquals(0xFF123456L, slices.first().color)
-        assertEquals(slices, A2UIChartData.slices(value))
+        assertEquals(slices, A2UIChartData.slices(value, surface))
     }
 
     @Test fun seriesDataPreservesCoordinatesAndPointColors() {
-        val value = listOf(mapOf("name" to "Sales", "color" to "#80442211", "points" to listOf(
-            mapOf("label" to "Jan", "x" to 0, "y" to -2, "color" to "#ABCDEF"),
+        val surface = A2UIThemeResolver()
+        surface.patch("""{"colors":{"chart_series_1":{"light":"#80442211","dark":"#80442211"},"chart_series_2":{"light":"#ABCDEF","dark":"#ABCDEF"}}}""")
+        val value = listOf(mapOf("name" to "Sales", "color" to "chart_series_1", "points" to listOf(
+            mapOf("label" to "Jan", "x" to 0, "y" to -2, "color" to "chart_series_2"),
             mapOf("x" to 1.5, "y" to 3),
         )))
-        val series = A2UIChartData.series(value).single()
+        val series = A2UIChartData.series(value, surface).single()
         assertEquals("Sales", series.name)
         assertEquals(0x80442211L, series.color)
         assertEquals(listOf(0f, 1.5f), series.points.map { it.x })
@@ -43,10 +74,12 @@ class A2UIChartDataTest {
     }
 
     @Test fun radarPreservesDimensionOrderSeriesValuesAndColors() {
+        val surface = A2UIThemeResolver()
+        surface.patch("""{"colors":{"chart_series_1":{"light":"#123456","dark":"#123456"}}}""")
         val data = A2UIChartData.radar(mapOf(
             "dimensions" to listOf(mapOf("label" to "A", "maxValue" to 100), mapOf("label" to "B", "maxValue" to 80), mapOf("label" to "C", "maxValue" to 60)),
-            "series" to listOf(mapOf("name" to "S", "values" to listOf(90, 40, 75), "color" to "#123456")),
-        ))
+            "series" to listOf(mapOf("name" to "S", "values" to listOf(90, 40, 75), "color" to "chart_series_1")),
+        ), surface)
         assertEquals(listOf("A", "B", "C"), data.dimensions.map { it.label })
         assertEquals(listOf(100f, 80f, 60f), data.dimensions.map { it.maxValue })
         assertEquals(listOf(90f, 40f, 75f), data.series.single().values)

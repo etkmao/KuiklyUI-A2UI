@@ -27,6 +27,7 @@ import {
   ViewsRegisterEntry
 } from '@kuikly-open/render';
 import { a2uiNativeManager } from './A2UINativeManager';
+import { A2UIThemeStore } from './A2UIThemeStore';
 import { promptAction, display, ComponentContent } from '@kit.ArkUI';
 import { UIContext } from '@ohos.arkui.UIContext';
 import { common, Want } from '@kit.AbilityKit';
@@ -964,6 +965,13 @@ export function unregisterA2UIActionCallback(instanceId: string): void {
  * A2UI Event names for communication with Kotlin layer via render.sendEvent().
  * These must match the constants in A2UICoreEntry.kt (ohosArm64Main).
  */
+export class A2UITheme {
+  static get onError(): (message: string) => void { return A2UIThemeStore.onError; }
+  static set onError(callback: (message: string) => void) { A2UIThemeStore.onError = callback; }
+  static setDefaultTheme(designTokensJson: string): void { A2UIThemeStore.setDefaultTheme(designTokensJson); }
+  static setColorMode(mode: string): void { A2UIThemeStore.setColorMode(mode); }
+}
+
 class A2UIEvent {
   static readonly WRITE_STREAM: string = 'a2ui_writeStream';
   static readonly FINISH_STREAM: string = 'a2ui_finishStream';
@@ -986,6 +994,10 @@ class A2UIEvent {
   static readonly UNREGISTER_ICON: string = 'a2ui_unregisterIcon';
   static readonly REGISTER_CATALOG_VIEW: string = 'a2ui_registerCatalogView';
   static readonly UNREGISTER_CATALOG_VIEW: string = 'a2ui_unregisterCatalogView';
+  static readonly SET_THEME: string = 'a2ui_setTheme';
+  static readonly CLEAR_THEME: string = 'a2ui_clearTheme';
+  static readonly SET_DEFAULT_THEME: string = 'a2ui_setDefaultTheme';
+  static readonly SET_COLOR_MODE: string = 'a2ui_setColorMode';
 }
 
 /**
@@ -1247,6 +1259,11 @@ export struct A2UISurfaceView {
  * - Android: A2UISurfaceView (the FrameLayout that hosts Kuikly render views)
  * - iOS: A2UISurfaceView (the UIView that hosts Kuikly render views)
  */
+interface A2UIThemeCommand {
+  event: string;
+  payload: string;
+}
+
 export class A2UISurfaceViewController {
   /** Kuikly render controller (set when KRNativeRender is ready) */
   private renderController: KRNativeRenderController | null = null;
@@ -1264,6 +1281,35 @@ export class A2UISurfaceViewController {
   private lastKnownHeight: number = 0;
   /** Listener for surface events */
   private listener?: A2UISurfaceViewListener;
+
+  private pendingThemeCommands: A2UIThemeCommand[] = [];
+
+  setTheme(designTokensJson: string): void {
+    try {
+      const object = JSON.parse(designTokensJson) as Record<string, Object>;
+      if (object === null || typeof object !== 'object' || Array.isArray(object)) throw new Error('designTokensJson must be a JSON object string');
+    } catch (error) {
+      this.listener?.onError?.(`${error}`);
+      return;
+    }
+    if (this.isReady) {
+      this.sendEvent(A2UIEvent.SET_THEME, designTokensJson);
+    } else {
+      this.pendingThemeCommands.push({ event: A2UIEvent.SET_THEME, payload: designTokensJson });
+    }
+  }
+
+  clearTheme(): void {
+    if (this.isReady) {
+      this.sendEvent(A2UIEvent.CLEAR_THEME, '');
+    } else {
+      this.pendingThemeCommands = [{ event: A2UIEvent.CLEAR_THEME, payload: '' }];
+    }
+  }
+
+  setColorMode(mode: string): void { A2UITheme.setColorMode(mode); }
+
+  reportThemeError(message: string): void { this.listener?.onError?.(message); }
 
   dispatchCatalogEvent(event: string, payload: string): void {
     if (this.isReady) this.sendEvent(event, payload);
@@ -1497,6 +1543,12 @@ export class A2UISurfaceViewController {
     a2uiCustomFunctionDescriptors.forEach((spec: string, key: string) => {
       this.sendEvent(A2UIEvent.REGISTER_CUSTOM_FUNCTION, `${customFunctionName(key)}\n${spec}`);
     });
+
+    const initialThemeCommands = this.pendingThemeCommands;
+    this.pendingThemeCommands = [];
+    for (const command of initialThemeCommands) {
+      this.sendEvent(command.event, command.payload);
+    }
 
     // Flush pending operations
     if (this.pendingStreamChunks.length > 0 || this.pendingFinishStream) {
@@ -1833,12 +1885,27 @@ class A2UIViewDelegate extends IKuiklyViewDelegate {
  * - openUrl: Handles URL opening
  */
 class A2UIBridgeModule extends KuiklyRenderBaseModule {
+  private themeSubscriptions: Set<string> = new Set<string>();
+
   constructor() {
     super();
   }
 
   call(method: string, params: KRAny, callback: KuiklyRenderCallback | null): KRAny {
-    if (method === 'contentHeightChanged') {
+    if (method === 'subscribeGlobalTheme' && callback) {
+      const key = `${this.instanceId}:${params as string}`;
+      this.themeSubscriptions.add(key);
+      A2UIThemeStore.subscribe(key, callback);
+    } else if (method === 'unsubscribeGlobalTheme') {
+      const key = `${this.instanceId}:${params as string}`;
+      A2UIThemeStore.unsubscribe(key);
+      this.themeSubscriptions.delete(key);
+    } else if (method === 'themeError') {
+      const message = params as string;
+      for (const controller of a2uiLiveControllers) {
+        if (controller.getInstanceId() === this.instanceId) controller.reportThemeError(message);
+      }
+    } else if (method === 'contentHeightChanged') {
       const height = params as number;
       if (height > 0) {
         // Use the instanceId (set by KRNativeInstance.getOrCreateModule → init())
@@ -2039,5 +2106,7 @@ class A2UIBridgeModule extends KuiklyRenderBaseModule {
   }
 
   onDestroy(): void {
+    this.themeSubscriptions.forEach((key: string): void => { A2UIThemeStore.unsubscribe(key); });
+    this.themeSubscriptions.clear();
   }
 }

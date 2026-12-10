@@ -365,6 +365,11 @@ object A2UIAndroidNativeMethodHandler {
                 val enableTime = config.optBoolean("enableTime", false)
                 val value = config.optString("value", "")
                 val label = config.optString("label", "")
+                val dialogTheme = when (config.optString("colorMode", "")) {
+                    "dark" -> android.R.style.Theme_DeviceDefault_Dialog_Alert
+                    "light" -> android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+                    else -> 0
+                }
 
                 var year = 2025; var month = 1; var day = 1
                 var hour = 0; var minute = 0
@@ -389,15 +394,15 @@ object A2UIAndroidNativeMethodHandler {
                 }
 
                 when {
-                    enableDate && enableTime -> showDatePicker(ctx, year, month, day, label) { y, m, d ->
-                        showTimePicker(ctx, hour, minute, label) { h, mm ->
+                    enableDate && enableTime -> showDatePicker(ctx, year, month, day, label, dialogTheme) { y, m, d ->
+                        showTimePicker(ctx, hour, minute, label, dialogTheme) { h, mm ->
                             sendPickerResult(instanceId, tag, formatISO8601(y, m, d, h, mm))
                         }
                     }
-                    enableDate -> showDatePicker(ctx, year, month, day, label) { y, m, d ->
+                    enableDate -> showDatePicker(ctx, year, month, day, label, dialogTheme) { y, m, d ->
                         sendPickerResult(instanceId, tag, formatISO8601(y, m, d, hour, minute))
                     }
-                    enableTime -> showTimePicker(ctx, hour, minute, label) { h, mm ->
+                    enableTime -> showTimePicker(ctx, hour, minute, label, dialogTheme) { h, mm ->
                         sendPickerResult(instanceId, tag, formatISO8601(year, month, day, h, mm))
                     }
                 }
@@ -408,11 +413,11 @@ object A2UIAndroidNativeMethodHandler {
     }
 
     private fun showDatePicker(
-        ctx: Context, year: Int, month: Int, day: Int, label: String,
+        ctx: Context, year: Int, month: Int, day: Int, label: String, theme: Int,
         onResult: (Int, Int, Int) -> Unit
     ) {
         val dialog = DatePickerDialog(
-            ctx,
+            ctx, theme,
             // DatePickerDialog months are 0-based; convert back to 1-based.
             { _, y, m, d -> onResult(y, m + 1, d) },
             year, month - 1, day
@@ -422,11 +427,11 @@ object A2UIAndroidNativeMethodHandler {
     }
 
     private fun showTimePicker(
-        ctx: Context, hour: Int, minute: Int, label: String,
+        ctx: Context, hour: Int, minute: Int, label: String, theme: Int,
         onResult: (Int, Int) -> Unit
     ) {
         val dialog = TimePickerDialog(
-            ctx,
+            ctx, theme,
             { _, h, mm -> onResult(h, mm) },
             hour, minute, true
         )

@@ -66,19 +66,28 @@ class A2UIArchitectureStateTest {
     }
 
     @Test
+    fun resetClearsSurfaceDesignTokenOverrides() {
+        val model = A2UISurfaceModel()
+        model.theme.patch("""{"shape":{"cardCornerRadius":24}}""")
+        assertEquals(1, model.theme.overrideCount)
+        model.reset()
+        assertEquals(0, model.theme.overrideCount)
+    }
+
+    @Test
     fun resetClearsSurfaceFactsButPreservesHostTheme() {
         val model = A2UISurfaceModel()
         model.rememberDefinition("text", mapOf("component" to "Text"))
         model.rememberCatalog("text", "catalog")
         model.surfaceId = "surface"
-        model.primaryColor = "#123456"
+        val defaultPrimary = model.theme.color("brand_primary")
         model.write("value", 42, A2UIUpdateOrigin.WIRE)
         model.reset()
         assertTrue(model.data.isEmpty())
         assertTrue(model.componentCatalogs.isEmpty())
         assertEquals("", model.surfaceId)
         assertFalse(model.sendDataModel)
-        assertEquals("#123456", model.primaryColor)
+        assertEquals(defaultPrimary, model.theme.color("brand_primary"))
         assertTrue(model.definitions.isEmpty())
         assertTrue(model.originalParents.isEmpty())
         assertTrue(model.currentParents.isEmpty())

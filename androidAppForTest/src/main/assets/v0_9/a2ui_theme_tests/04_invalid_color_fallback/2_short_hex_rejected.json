@@ -1,6 +1,6 @@
 {
-  "name": "非法值 · 3 位缩写 hex 应被拒绝",
-  "description": "theme.primaryColor='#F0F' 是 3 位缩写 hex，规范强制 6 位（^#[0-9a-fA-F]{6}$）。应回退默认 #00BFFF。",
+  "name": "非法 token · 数字开头应被拒绝",
+  "description": "theme.primaryColor='1brand_primary' 以数字开头，不符合 ^[a-z][a-z0-9_]*$，应作为非法颜色 token 被拒绝。",
   "messages": [
     {
       "version": "v0.9",
@@ -8,7 +8,7 @@
         "surfaceId": "theme-inv-2",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#F0F"
+          "primaryColor": "1brand_primary"
         }
       }
     },
@@ -26,11 +26,11 @@
           {
             "id": "hint",
             "component": "Text",
-            "text": "theme.primaryColor='#F0F' 是 3 位缩写 hex，规范要求 6 位。引擎应回退默认 #00BFFF（浅蓝），下方按钮应为浅蓝而非品红。",
+            "text": "theme.primaryColor='1brand_primary' 以数字开头。颜色 token 必须以小写字母开头，应拒绝该值。",
             "variant": "caption"
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（应显示默认浅蓝 #00BFFF）" }
+          { "id": "btn_lbl", "component": "Text", "text": "非法 token 应被拒绝" }
         ]
       }
     }

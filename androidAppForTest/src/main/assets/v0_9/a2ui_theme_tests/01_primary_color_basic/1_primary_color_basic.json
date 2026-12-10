@@ -1,6 +1,6 @@
 {
-  "name": "primaryColor · 一次性染色多组件",
-  "description": "createSurface.theme.primaryColor=#E91E63 应染色 Button variant=primary 背景、Slider progressColor、Tabs 选中态。",
+  "name": "primaryColor · 品牌角色与组件角色独立",
+  "description": "旧协议 theme.primaryColor=basic_function_red 仅覆盖 brand_primary，Slider 进度跟随品牌角色；Button 与 Tabs 继续使用各自独立组件 token，不由单主色包办。",
   "messages": [
     {
       "version": "v0.9",
@@ -8,7 +8,7 @@
         "surfaceId": "theme-pc-1",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#E91E63"
+          "primaryColor": "basic_function_red"
         }
       }
     },
@@ -26,15 +26,15 @@
           {
             "id": "hint",
             "component": "Text",
-            "text": "本页面 theme.primaryColor = #E91E63（品红），下列元素背景/进度/选中态应统一使用该色。",
+            "text": "theme.primaryColor=basic_function_red 仅覆盖 brand_primary，Slider 进度应为红色功能色；Primary Button 与 Tabs 保持各自组件 token。",
             "variant": "caption"
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（背景应为品红）" },
+          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（独立 components_button_primary）" },
           {
             "id": "slider",
             "component": "Slider",
-            "label": "Slider progressColor 应为品红",
+            "label": "Slider progressColor 应为红色功能色",
             "min": 0,
             "max": 100,
             "value": { "path": "/level" }

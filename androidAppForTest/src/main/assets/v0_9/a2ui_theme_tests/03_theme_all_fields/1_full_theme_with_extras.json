@@ -8,7 +8,7 @@
         "surfaceId": "theme-all-1",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "#F39C12",
+          "primaryColor": "basic_function_orange",
           "iconUrl": "https://a2ui.org/agents/finance.png",
           "agentDisplayName": "Finance Assistant",
           "brandName": "Kuikly A2UI",
@@ -43,7 +43,7 @@
             }
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary 按钮（背景应为橙 #F39C12）" }
+          { "id": "btn_lbl", "component": "Text", "text": "Primary 按钮（独立 components_button_primary；品牌角色已设 basic_function_orange）" }
         ]
       }
     },
@@ -53,7 +53,7 @@
         "surfaceId": "theme-all-1",
         "value": {
           "mirror": {
-            "primaryColor": "#F39C12",
+            "primaryColor": "basic_function_orange",
             "iconUrl": "https://a2ui.org/agents/finance.png",
             "agentDisplayName": "Finance Assistant",
             "brandName": "Kuikly A2UI",

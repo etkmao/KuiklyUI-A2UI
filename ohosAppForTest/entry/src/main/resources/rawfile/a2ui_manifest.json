@@ -141,11 +141,18 @@
     "v0_9/a2ui_theme_tests/07_button_variant_isolation": [],
     "v0_9/a2ui_theme_tests/08_agent_identity_edge": [],
     "v1_0": [
+      "a2ui_chart_repro",
       "a2ui_components",
       "a2ui_databinding_tests",
       "a2ui_examples",
       "a2ui_v10_tests"
     ],
+    "v1_0/a2ui_chart_repro": [
+      "no_animation",
+      "original"
+    ],
+    "v1_0/a2ui_chart_repro/no_animation": [],
+    "v1_0/a2ui_chart_repro/original": [],
     "v1_0/a2ui_components": [
       "list",
       "text",
@@ -568,6 +575,13 @@
       "2_data_uri_icon.json"
     ],
     "v1_0": [],
+    "v1_0/a2ui_chart_repro": [],
+    "v1_0/a2ui_chart_repro/no_animation": [
+      "1_pie_no_animation.json"
+    ],
+    "v1_0/a2ui_chart_repro/original": [
+      "1_pie_original.json"
+    ],
     "v1_0/a2ui_components": [],
     "v1_0/a2ui_components/list": [
       "1_list_direction_vertical.json"

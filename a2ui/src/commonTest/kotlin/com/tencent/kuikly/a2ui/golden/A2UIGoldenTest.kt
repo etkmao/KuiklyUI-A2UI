@@ -98,14 +98,22 @@ class A2UIGoldenTest {
         val removed = baseline.keys - ids.toSet()
         val drifted = mutableListOf<String>()
         val missing = mutableListOf<String>()
+        val captures = mutableListOf<String>()
 
         for (case in A2UIGoldenCorpus.cases) {
+            val result = run(case)
+            assertTrue(result.errors.isEmpty(), case.id + ": " + result.errors)
+            assertTrue(result.ended && result.messageCount > 0, case.id)
+            val actual = result.snapshot
+            captures += "<<<A2UI_CASE>>>" + case.id + "\t" + A2UIMessageSnapshot.quote(actual)
+            captures += "<<<A2UI_SOURCE>>>" + case.id + "\t" + A2UIMessageSnapshot.quote(
+                case.protocolVersion + "\n" + case.sourcePath + "\n" + case.stream,
+            )
             val expected = baseline[case.id]
             if (expected == null) {
                 missing += case.id
                 continue
             }
-            val actual = run(case).snapshot
             if (actual != expected) {
                 drifted += buildString {
                     append("\n── ").append(case.id).append(" （").append(case.sourcePath).append("）\n")
@@ -114,6 +122,10 @@ class A2UIGoldenTest {
             }
         }
 
+        // 仅失败时把完整实际快照写入标准 JUnit 报告；正常测试仍逐字严格比对。
+        if (missing.isNotEmpty() || removed.isNotEmpty() || drifted.isNotEmpty()) {
+            captures.forEach(::println)
+        }
         assertTrue(
             missing.isEmpty() && removed.isEmpty() && drifted.isEmpty(),
             buildString {

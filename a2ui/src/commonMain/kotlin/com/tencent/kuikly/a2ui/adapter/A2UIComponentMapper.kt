@@ -15,6 +15,9 @@
 
 package com.tencent.kuikly.a2ui.adapter
 
+import com.tencent.kuikly.a2ui.theme.A2UITheme
+import com.tencent.kuikly.a2ui.theme.A2UIThemeResolver
+
 /**
  * Maps standard A2UI v0.9 protocol component names and properties
  * to Kuikly internal component names and properties.
@@ -677,48 +680,19 @@ object A2UIComponentMapper {
         return "__variant" to variant
     }
 
-    /**
-     * Get font size for a text variant.
-     * Per implementation guide: base font size = 16dp
-     * h1: 2.5x=40, h2: 2x=32, h3: 1.75x=28, h4: 1.5x=24, h5: 1.25x=20
-     * caption: 0.8x=13, body: 1x=16
-     */
-    fun getVariantFontSize(variant: String): Float {
-        return when (variant) {
-            "h1" -> 40f
-            "h2" -> 32f
-            "h3" -> 28f
-            "h4" -> 24f
-            "h5" -> 20f
-            "caption" -> 13f
-            "body" -> 16f
-            else -> 16f
-        }
+    private fun themeTypographyRole(variant: String): String = when (val role = variant.lowercase()) {
+        "h1", "h2", "h3", "h4", "h5", "caption", "body" -> role
+        else -> "body"
     }
 
-    /**
-     * Get font weight for a text variant.
-     * Headings (h1-h5) use bold weight.
-     */
-    fun getVariantFontWeight(variant: String): String? {
-        return when (variant) {
-            "h1", "h2", "h3", "h4", "h5" -> "bold"
-            else -> null
-        }
-    }
+    fun getVariantFontSize(variant: String, resolver: A2UIThemeResolver = A2UITheme.globalResolver): Float =
+        (resolver.typography(themeTypographyRole(variant))["fontSize"] as Number).toFloat()
 
-    /**
-     * Get text color for a text variant.
-     * Per guide: caption uses muted/lighter color, others inherit.
-     * Leaf components should never hardcode colors unless explicitly instructed.
-     * We use a default dark color for readability.
-     */
-    fun getVariantColor(variant: String): String {
-        return when (variant) {
-            "caption" -> "#666666"
-            else -> "#1A1A1A"
-        }
-    }
+    fun getVariantFontWeight(variant: String, resolver: A2UIThemeResolver = A2UITheme.globalResolver): String? =
+        resolver.typography(themeTypographyRole(variant))["fontWeight"] as? String
+
+    fun getVariantColor(variant: String, resolver: A2UIThemeResolver = A2UITheme.globalResolver): String =
+        resolver.typography(themeTypographyRole(variant))["color"] as String
 
     // ---- Image component property mapping ----
 

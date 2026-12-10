@@ -69,8 +69,8 @@ class ThemeDemoActivity : AppCompatActivity() {
         ThemeGroup("主题色渲染（primaryColor）", listOf(
             ThemeEntry(
                 "01_primary_color_basic",
-                "primaryColor 一次性染色多组件",
-                "Button primary / Slider progressColor / Tabs 选中态 / CheckBox / ChoicePicker 等均应统一为主题色",
+                "primaryColor 品牌角色与组件角色独立",
+                "旧 primaryColor 仅覆盖 brand_primary，Slider / CheckBox 使用品牌色；Button / Tabs / ChoicePicker 保持独立组件 token",
                 "#E91E63"
             )
         )),
@@ -90,11 +90,11 @@ class ThemeDemoActivity : AppCompatActivity() {
                 "#F39C12"
             )
         )),
-        ThemeGroup("非法值 fallback（Invalid Fallback）", listOf(
+        ThemeGroup("非法 token（Invalid Tokens）", listOf(
             ThemeEntry(
                 "04_invalid_color_fallback",
-                "primaryColor 非法值应回退默认",
-                "非 hex / 3 位 / 8 位 / 缺 # / 非 hex 字符 / 空串 均应回退 #00BFFF，大写 6 位 hex 作为正向对照",
+                "primaryColor 非法 token 应被拒绝",
+                "连字符 / 数字开头 / 点号 / 大写 / 空格 / 空串均应被拒绝，basic_function_red 作为已知 token 正向对照",
                 "#E74C3C"
             )
         )),
@@ -102,23 +102,23 @@ class ThemeDemoActivity : AppCompatActivity() {
             ThemeEntry(
                 "05_default_no_theme",
                 "createSurface 不带 theme",
-                "theme 属可选。未携带时，primaryColor 走协议默认值 #00BFFF（浅蓝）",
+                "theme 属可选。未携带时，按钮继承 components_button_primary，Slider 继承 brand_primary",
                 "#00BFFF"
             )
         )),
         ThemeGroup("极端色（Extreme Colors）", listOf(
             ThemeEntry(
                 "06_extreme_colors",
-                "primaryColor 极端色可读性",
-                "纯黑 / 纯白 primaryColor 目视验证，暴露主题色对比度不当时的观感（不代表实现缺陷）",
+                "Slider 品牌角色深浅色可读性",
+                "仅观察 Slider 品牌进度与轨道的深浅色对比；按钮保持独立组件 token，深色值不等于纯黑",
                 "#000000"
             )
         )),
         ThemeGroup("Button variant 隔离（Regression）", listOf(
             ThemeEntry(
                 "07_button_variant_isolation",
-                "仅 primary variant 应被染色",
-                "同一主题下 primary / default / borderless 并列，验证仅 primary 背景应用主题色，其他 variant 不被误染",
+                "各 Button variant 不受品牌单主色染色",
+                "品牌角色修改不染色任何 Button variant；primary / default / borderless 各自继承独立背景和标题 token",
                 "#E91E63"
             )
         )),

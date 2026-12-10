@@ -1,6 +1,6 @@
 {
-  "name": "非法值 · 缺失 # 前缀应被拒绝",
-  "description": "theme.primaryColor='E91E63'（缺少 # 前缀）不匹配 ^#[0-9a-fA-F]{6}$，应被拒绝并回退默认 #00BFFF。",
+  "name": "非法 token · 大写名称应被拒绝",
+  "description": "theme.primaryColor='BRAND_PRIMARY' 含大写字母，不符合 ^[a-z][a-z0-9_]*$，应作为非法颜色 token 被拒绝。",
   "messages": [
     {
       "version": "v0.9",
@@ -8,7 +8,7 @@
         "surfaceId": "theme-inv-4",
         "catalogId": "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json",
         "theme": {
-          "primaryColor": "E91E63"
+          "primaryColor": "BRAND_PRIMARY"
         }
       }
     },
@@ -26,11 +26,11 @@
           {
             "id": "hint",
             "component": "Text",
-            "text": "theme.primaryColor='E91E63' 缺少 # 前缀，规范要求以 # 开头。引擎应回退默认 #00BFFF（浅蓝），下方按钮应为浅蓝而非品红。",
+            "text": "theme.primaryColor='BRAND_PRIMARY' 含大写字母。token 名称区分大小写并要求小写，应拒绝该值。",
             "variant": "caption"
           },
           { "id": "btn", "component": "Button", "child": "btn_lbl", "variant": "primary", "action": {"event":{"name":"themeTestClick"}} },
-          { "id": "btn_lbl", "component": "Text", "text": "Primary Button（应显示默认浅蓝 #00BFFF）" }
+          { "id": "btn_lbl", "component": "Text", "text": "非法 token 应被拒绝" }
         ]
       }
     }
