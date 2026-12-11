@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class A2UIThemeDocumentationTest {
     @Test
     fun exampleIsTheCompleteSdkDefault() {
-        val example = File("../docs/tokens.json")
+        val example = File("../theme/tokens.json")
         assertTrue(example.isFile, "The complete client configuration must be checked in")
         assertEquals(A2UIThemeJson.parse(A2UIThemeDefaults.JSON), A2UIThemeJson.parse(example.readText()))
     }

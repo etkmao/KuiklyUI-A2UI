@@ -2,14 +2,14 @@
 
 ## 1. 方案与配置约定
 
-采用“全局完整默认主题 + surface 稀疏增量主题 + 全局日夜模式 + 渲染时颜色 token 解析”。`tokens.json` 与 SDK 的 `A2UIThemeDefaults.JSON` 一致，包含全部内置配置；保留最初提供的 27 个颜色 token、7 个排版角色以及当前组件使用的 shape 字段，追加此前缺失的视觉参数，不另造别名替代原 token。已移除小标签专属配置；后续若新增独立 Label 组件，再定义其主题配置。
+采用“全局完整默认主题 + surface 稀疏增量主题 + 全局日夜模式 + 渲染时颜色 token 解析”。`theme/tokens.json` 与 SDK 的 `A2UIThemeDefaults.JSON` 一致，包含全部内置配置；保留最初提供的 27 个颜色 token、7 个排版角色以及当前组件使用的 shape 字段，追加此前缺失的视觉参数，不另造别名替代原 token。已移除小标签专属配置；后续若新增独立 Label 组件，再定义其主题配置。
 
 - `colors.<token>.light/dark` 保存实际颜色，限定 `#RRGGBB` 或 `#AARRGGBB`；八位格式为 ARGB。
 - `typography.<role>` 保存字号、绝对行高、数字字重、颜色 token、字体和字间距。
 - `shape` 保存尺寸、内外边距、圆角、线宽、透明度等，以及 `tabsStyle`。
 - 所有尺寸使用 Kuikly 逻辑单位；行高是绝对值，不是倍数。字重为 100～900，步长 100。透明度为 0～1；0 是有效覆盖值。
 - 颜色名称使用开放的 snake_case 标识符，匹配 `^[a-z][a-z0-9_]*$`，不能使用固定枚举，因为 surface 可新增自有 token。
-- 默认主题全量替换，必须提供全部 SDK 内置叶子字段；使用 `tokens.json` 作为完整配置起点。
+- 默认主题全量替换，必须提供全部 SDK 内置叶子字段；使用 `theme/tokens.json` 作为完整配置起点。
 - surface 主题逐叶子增量更新；多次调用累计已设置字段，未传字段不变。`null` 删除相应覆盖及其子字段，恢复继承。`clearTheme()` 清除全部 surface 覆盖。
 - 已有颜色 token 可以仅覆盖一个模式；新增自有颜色 token 必须在有效配置中同时拥有 `light`、`dark`。
 - surface 可以新增自有字段，自定义组件通过 resolver 的 `value(path)` 读取；未知字段不会自动映射成原生属性。
