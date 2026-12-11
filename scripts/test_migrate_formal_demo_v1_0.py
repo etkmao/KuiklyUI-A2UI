@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from migrate_formal_demo_v1_0 import SOURCE, TARGET, migrate_document, migrate_messages, markdown_heading
-from validate_v1_0_catalogs import CATALOGS_DIR, CUSTOM_COMPONENTS, CUSTOM_FUNCTIONS, build_catalog, materialize_catalogs, read_json, validate_references
+from validate_v1_0_catalogs import CATALOGS_DIR, CUSTOM_COMPONENTS, CUSTOM_FUNCTIONS, SPEC_ROOT, build_catalog, materialize_catalogs, read_json, validate_references
 
 
 class FormalDemoMigrationTest(unittest.TestCase):
@@ -136,6 +136,28 @@ class CatalogMaterializationTest(unittest.TestCase):
                 self.assertEqual("1.0", first["protocolVersion"])
                 self.assertEqual(filename, first["catalogId"])
                 validate_references(first)
+
+    def test_basic_component_schemas_are_restored_from_official_source(self):
+        official = read_json(SPEC_ROOT / "catalogs/basic/v1/catalog.json")
+        contaminated = copy.deepcopy(self.basic)
+        contaminated["components"]["Text"]["properties"]["variant"]["enum"].append("unsupported_variant")
+        contaminated["components"]["Icon"]["properties"]["name"]["oneOf"][0].pop("enum", None)
+        contaminated["components"]["Icon"]["properties"]["size"] = {"type": "number"}
+        contaminated["components"]["Text"]["properties"]["unapproved"] = {"type": "string"}
+        original = copy.deepcopy(contaminated)
+        product = build_catalog(contaminated, contaminated, "kuikly_a2ui_catalog_v1_0.json")
+        self.assertEqual(original, contaminated)
+        self.assertEqual(self.products["kuikly_a2ui_catalog_v1_0.json"], product)
+        self.assertEqual(18, len(official["components"]))
+        for name, definition in official["components"].items():
+            with self.subTest(component=name):
+                actual = copy.deepcopy(product["components"][name])
+                self.assertIn("styles", actual["properties"])
+                del actual["properties"]["styles"]
+                if "properties" not in definition:
+                    self.assertEqual({}, actual["properties"])
+                    del actual["properties"]
+                self.assertEqual(definition, actual)
 
     def test_table_leaf_matches_source_and_does_not_change_icon(self):
         product = self.products["kuikly_a2ui_catalog_v1_0.json"]

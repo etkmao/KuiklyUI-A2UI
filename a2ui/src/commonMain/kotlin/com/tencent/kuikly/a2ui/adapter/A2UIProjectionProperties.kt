@@ -156,7 +156,6 @@ internal fun A2UIComponentProjection.textThemeProps(role: String): Map<String, A
     val resolvedRole = when (role.lowercase()) {
         "label", "fieldlabel" -> "fieldLabel"
         "fieldhint" -> "fieldHint"
-        "labelsmall" -> "body"
         else -> role.lowercase()
     }
     return theme.typography(resolvedRole) + mapOf("__theme" to theme, "__themeTypographyRole" to resolvedRole)
@@ -216,8 +215,6 @@ internal fun A2UIComponentProjection.textThemeRole(variant: String): String = wh
     "h4" -> "H4"
     "h5" -> "H5"
     "caption" -> "Caption"
-    "labelsmall" -> "LabelSmall"
-    "label" -> "Label"
     else -> "Body"
 }
 
@@ -275,19 +272,6 @@ internal fun A2UIComponentProjection.applyThemeDefaults(
         "Text" -> {
             val role = textThemeRole(definition["variant"] as? String ?: "body")
             props.putAll(textThemeProps(role))
-            if (role == "LabelSmall") {
-                props["fontSize"] = theme.shape("labelSmallTitleSize")
-                props["lineHeight"] = theme.shape("labelSmallTitleLineHeight")
-                props["fontWeight"] = theme.shape("labelTitleWeight").toInt().toString()
-                props["color"] = theme.color("basic_text_brand")
-                props["backgroundColor"] = themeColorWithOpacity("brand_primary", theme.shape("labelBackgroundOpacity"))
-                props["borderRadius"] = theme.shape("labelSmallCornerRadius").toString()
-                props["paddingLeft"] = theme.shape("labelSmallPaddingHorizontal")
-                props["paddingRight"] = theme.shape("labelSmallPaddingHorizontal")
-                props["paddingTop"] = theme.shape("labelSmallPaddingVertical")
-                props["paddingBottom"] = theme.shape("labelSmallPaddingVertical")
-                props["alignSelf"] = "flex-start"
-            }
             if (parentType == "Button") {
                 props["fontSize"] = theme.shape("buttonTitleSize")
                 props["lineHeight"] = theme.shape("buttonTitleLineHeight")

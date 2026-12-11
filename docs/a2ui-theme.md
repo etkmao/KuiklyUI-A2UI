@@ -2,7 +2,7 @@
 
 ## 1. 方案与配置约定
 
-采用“全局完整默认主题 + surface 稀疏增量主题 + 全局日夜模式 + 渲染时颜色 token 解析”。`tokens.json` 与 SDK 的 `A2UIThemeDefaults.JSON` 一致，包含全部内置配置；保留最初提供的 27 个颜色 token、7 个排版角色和 43 个 shape 字段，追加此前缺失的视觉参数，不另造别名替代原 token。
+采用“全局完整默认主题 + surface 稀疏增量主题 + 全局日夜模式 + 渲染时颜色 token 解析”。`tokens.json` 与 SDK 的 `A2UIThemeDefaults.JSON` 一致，包含全部内置配置；保留最初提供的 27 个颜色 token、7 个排版角色以及当前组件使用的 shape 字段，追加此前缺失的视觉参数，不另造别名替代原 token。已移除小标签专属配置；后续若新增独立 Label 组件，再定义其主题配置。
 
 - `colors.<token>.light/dark` 保存实际颜色，限定 `#RRGGBB` 或 `#AARRGGBB`；八位格式为 ARGB。
 - `typography.<role>` 保存字号、绝对行高、数字字重、颜色 token、字体和字间距。
@@ -82,7 +82,7 @@ HarmonyOS 的全局 API 在 ArkTS 全局 store 中只暂存一份默认 JSON 和
 | `basic_text_quaternary` | 第四级弱化文字色 | 业务扩展，当前无统一默认消费点 |
 | `basic_text_quinary` | 第五级弱化文字色 | 业务扩展，当前无统一默认消费点 |
 | `basic_text_disabled` | 禁用文字色 | 业务可引用；当前按钮主要以整体透明度实现禁用 |
-| `basic_text_brand` | 品牌强调文字色 | 小标签／品牌文字 |
+| `basic_text_brand` | 品牌强调文字色 | 业务品牌文字，可由源 JSON 引用 |
 | `basic_text_link` | 链接文字色 | Markdown 链接 |
 | `basic_function_green` | 成功／正向状态色 | 业务状态，当前无统一成功组件 |
 | `basic_function_orange` | 警告／提醒状态色 | 业务状态，当前无统一警告组件 |
@@ -166,7 +166,7 @@ HarmonyOS 的全局 API 在 ArkTS 全局 store 中只暂存一份默认 JSON 和
 | `chartTitle` | 图表标题（补） | 13 / 20.15 / 600 | `basic_text_primary` |
 | `chartLegend` | 图表图例（补） | 9 / 13.95 / 400 | `basic_text_secondary` |
 
-除 `code.fontFamily=monospace` 外默认字体为空，所有角色默认字间距为 0。按钮、chip、Tab 和小标签使用原 `shape` 中的独立标题字段，不额外引入一套同名排版别名。`Text.variant=labelSmall` 是带背景小标签，不用于自动生成的表单 label。
+除 `code.fontFamily=monospace` 外默认字体为空，所有角色默认字间距为 0。按钮、chip 和 Tab 使用 `shape` 中的独立标题字段，不额外引入一套同名排版别名。原协议的 18 个组件保留官方属性约束，仅增加 `styles`；Text 不增加标签变体。
 
 ## 6. 全部 shape token 中文说明
 
@@ -187,7 +187,7 @@ HarmonyOS 的全局 API 在 ArkTS 全局 store 中只暂存一份默认 JSON 和
 | `buttonTitleLineHeight` | 按钮标题绝对行高 | 17.05 |
 | `buttonTitleWeight` | 按钮标题字重 | 400 |
 
-### 6.2 原始 Choice chip / Label 字段
+### 6.2 原始 Choice chip 字段
 
 | Token | 中文解释 | 默认值 |
 |---|---|---:|
@@ -198,13 +198,6 @@ HarmonyOS 的全局 API 在 ArkTS 全局 store 中只暂存一份默认 JSON 和
 | `choiceChipTitleLineHeight` | 选项胶囊标题绝对行高 | 15.5 |
 | `choiceChipTitleWeight` | 选项胶囊标题字重 | 400 |
 | `choiceChipGap` | 相邻 chip 水平／换行间距 | 6 |
-| `labelSmallTitleSize` | 小标签标题字号 | 9 |
-| `labelSmallTitleLineHeight` | 小标签标题绝对行高 | 13.95 |
-| `labelSmallPaddingVertical` | 小标签上下内边距 | 3 |
-| `labelSmallPaddingHorizontal` | 小标签左右内边距 | 7 |
-| `labelSmallCornerRadius` | 小标签圆角半径 | 5 |
-| `labelTitleWeight` | 小标签标题字重 | 400 |
-| `labelBackgroundOpacity` | 小标签背景颜色透明度，不是整体透明度 | 0.09 |
 
 ### 6.3 原始 Tabs / CheckBox / TextField / Divider 字段
 
@@ -333,7 +326,6 @@ Card 的圆角／内边距／边框／阴影透明度，Button 标题和内边�
 
 - Tabs 从仅下划线扩展为轨道胶囊，轨道和 pill token 得以实际使用。
 - `CheckBox` 增加可控容器边框、圆角、大小、颜色及刷新，勾选标记使用 Canvas 绘制，不依赖系统字符字体。`ChoicePicker` 的 checkbox 文字标记仍可能受字体影响，应与独立复选框区分。
-- 小标签通过 `labelSmall` 变体消费，不把 label 背景透明度作用于整个表单 label。
 - 阴影透明度为 0 时显式清除旧阴影；渐变与边框清理按样式来源，不比较固定旧默认值。
 - 自动生成的 label / error / options / Tab / Modal 子节点也从主题读取并参与更新。
 - Markdown、Slider、日期输入、媒体容器、Table、Chart 的默认色、尺寸、字体和间距已分离为对应 token。

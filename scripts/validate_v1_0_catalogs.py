@@ -157,6 +157,8 @@ def retain_leaf_defs(catalog: dict, definitions: dict) -> None:
 def build_catalog(basic: dict, extension: dict, filename: str) -> dict:
     extension = relative_refs(extension)
     styled = filename == "kuikly_a2ui_catalog_v1_0.json"
+    if styled:
+        basic = read_json(SPEC_ROOT / "catalogs/basic/v1/catalog.json")
     catalog = copy.deepcopy(basic) if styled else {
         "components": {}, "functions": {}, "$defs": {}
     }
@@ -164,10 +166,8 @@ def build_catalog(basic: dict, extension: dict, filename: str) -> dict:
         catalog[key] = extension[key]
     catalog["protocolVersion"] = "1.0"
     if styled:
-        instructions = basic["instructions"].split("\n\nKuikly Text variant labelSmall", 1)[0]
-        instructions = instructions.split("\n\n" + COLOR_TOKEN_INSTRUCTIONS, 1)[0]
-        catalog["instructions"] = instructions.replace(basic["catalogId"], catalog["catalogId"])
-        catalog["description"] = "Materialized official A2UI 1.0 basic catalog with optional Kuikly styles, merged closed text-style leaves, and registered custom Icon names and sizes."
+        catalog["instructions"] = basic["instructions"].replace(basic["catalogId"], catalog["catalogId"])
+        catalog["description"] = "Materialized official A2UI 1.0 basic catalog preserving all 18 component property schemas with only optional Kuikly styles and merged closed text-style leaves."
         common = copy.deepcopy(extension["$defs"]["KuiklyCommonStyles"])
         common["properties"]["border"] = token_border()
         text = copy.deepcopy(extension["$defs"]["KuiklyTextStyles"])
@@ -188,13 +188,6 @@ def build_catalog(basic: dict, extension: dict, filename: str) -> dict:
         for name, definition in catalog["components"].items():
             style = "KuiklyTextStyles" if name == "Text" else "KuiklyCommonStyles"
             definition.setdefault("properties", {})["styles"] = {"$ref": f"#/$defs/{style}"}
-        text_variant = catalog["components"]["Text"]["properties"]["variant"]
-        if "labelSmall" not in text_variant["enum"]:
-            text_variant["enum"].append("labelSmall")
-        text_variant["description"] = "Base text style. labelSmall is a compact badge with a themed background, padding and corner radius; it is not a form field label."
-        catalog["instructions"] += "\n\nKuikly Text variant labelSmall renders a compact badge with themed background, padding and corner radius. Use it for status or category tags, never for ordinary form field labels. Example: {\"id\":\"status\",\"component\":\"Text\",\"text\":\"Ready\",\"variant\":\"labelSmall\"}. Basic Catalog does not support labelSmall."
-        catalog["components"]["Icon"]["properties"]["name"]["oneOf"][0].pop("enum", None)
-        catalog["components"]["Icon"]["properties"]["size"] = {"type": "number", "minimum": 0}
         chart = read_json(ROOT.parent / "ka2ui-harness/contracts/catalogs/kuikly-chart-definition.json")
         catalog["components"].update(copy.deepcopy(chart["components"]))
         catalog["$defs"].update(copy.deepcopy(chart["$defs"]))
