@@ -12,6 +12,14 @@ sdk.dir=/Users/YOUR_USER/Library/Android/sdk
 # ─────────────────────────────────────────────────────────────────────────
 # kuikly.projectDir=/absolute/path/to/KuiklyUI
 
+# internal 版本使用示例
+# kuikly.maven.channel=internal
+# kuikly.useSource=false
+# a2ui.useSource=true
+# kuikly.version=2.30.0-beta
+# kuikly.artifactVersion=2.30.0-beta-2.1.21
+# kuiklyChart.version=1.4.3-2.1.21
+
 # androidAppForAgent debug connection defaults. Keep real values local.
 # Credentials must be entered at runtime, never in these properties.
 # agent.baseUrl=https://YOUR_AGENT_HOST

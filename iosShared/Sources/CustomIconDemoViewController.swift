@@ -14,7 +14,11 @@
  */
 
 import UIKit
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
 
 /// Custom Icon Demo View Controller (NativePage integration).
 ///

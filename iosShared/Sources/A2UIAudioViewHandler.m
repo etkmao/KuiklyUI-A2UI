@@ -27,7 +27,13 @@
 
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
+#if __has_include(<KuiklyIOSRender/KRAudioView.h>)
+#import <KuiklyIOSRender/KRAudioView.h>
+#elif __has_include(<OpenKuiklyIOSRender/KRAudioView.h>)
+#import <OpenKuiklyIOSRender/KRAudioView.h>
+#else
 #import "KRAudioView.h"
+#endif
 
 @interface A2UIAudioViewHandler : UIView <KRAudioViewProtocol>
 

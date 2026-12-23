@@ -14,8 +14,16 @@
  */
 
 import UIKit
+#if canImport(KuiklyIOSRender)
+import KuiklyIOSRender
+#else
 import OpenKuiklyIOSRender
+#endif
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
 
 /// iOS mirror of `androidAppForKuiklyPage/A2UIComponentTestActivity` (KuiklyPage variant).
 ///

@@ -14,7 +14,11 @@
  */
 
 import Foundation
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
 
 /// Demo-only helpers for feeding A2UI messages into `A2UISurfaceView`.
 ///

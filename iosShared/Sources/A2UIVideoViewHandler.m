@@ -27,7 +27,13 @@
 
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
+#if __has_include(<KuiklyIOSRender/KRVideoView.h>)
+#import <KuiklyIOSRender/KRVideoView.h>
+#elif __has_include(<OpenKuiklyIOSRender/KRVideoView.h>)
+#import <OpenKuiklyIOSRender/KRVideoView.h>
+#else
 #import "KRVideoView.h"
+#endif
 
 @interface A2UIVideoViewHandler : UIView <KRVideoViewProtocol>
 

@@ -14,7 +14,13 @@
  */
 
 #import <Foundation/Foundation.h>
+#if __has_include(<KuiklyIOSRender/KRBaseModule.h>)
+#import <KuiklyIOSRender/KRBaseModule.h>
+#elif __has_include(<OpenKuiklyIOSRender/KRBaseModule.h>)
+#import <OpenKuiklyIOSRender/KRBaseModule.h>
+#else
 #import "KRBaseModule.h"
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 

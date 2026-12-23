@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
 
 final class A2UIDemoThemeSettings {
     struct ThemeOption {

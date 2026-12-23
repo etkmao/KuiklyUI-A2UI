@@ -1,6 +1,16 @@
 require_relative '../scripts/lib/kuikly_cocoapods'
 require_relative '../scripts/lib/a2ui_cocoapods'
 
+repo_root = File.expand_path('..', __dir__)
+maven_channel = A2UI::KuiklyCocoapods.resolve_setting(repo_root, 'KUIKLY_MAVEN_CHANNEL', 'kuikly.maven.channel').to_s.strip
+maven_channel = 'open' if maven_channel.empty?
+raise "kuikly.maven.channel must be 'open' or 'internal'" unless %w[open internal].include?(maven_channel)
+internal = maven_channel == 'internal'
+source 'https://git.woa.com/T-CocoaPods/Specs.git' if internal
+source 'https://cdn.cocoapods.org/'
+kuikly_render_pod = internal ? 'KuiklyIOSRender' : 'OpenKuiklyIOSRender'
+a2ui_render_pod = internal ? 'KuiklyA2UIIOSRender' : 'OpenKuiklyA2UIIOSRender'
+
 # Resolve Kuikly render pod source depending on `kuikly.useSource`:
 #   - source  mode → `:path => <local KuiklyUI checkout>`
 #   - artifact mode → `'<kuikly.version>'` from CocoaPods trunk
@@ -8,6 +18,7 @@ require_relative '../scripts/lib/a2ui_cocoapods'
 # `scripts/lib/kuikly_cocoapods.rb` for the resolution order.
 kuikly_pod_version = A2UI::KuiklyCocoapods.render_pod_version(__dir__)
 kuikly_pod_options = A2UI::KuiklyCocoapods.render_pod_options(__dir__)
+ENV['KUIKLY_VERSION'] = A2UI::KuiklyCocoapods.version(__dir__) if internal
 
 # Resolve A2UI render pod source depending on `a2ui.useSource` (default
 # source — same-repo dev loop). Mirrors `A2uiDep` on the Gradle side;
@@ -36,18 +47,18 @@ target 'A2UIDemoApp' do
   # Dual-mode via `kuikly.useSource`: either local `:path` (source
   # debugging alongside KuiklyUI) or published CocoaPods trunk version.
   if kuikly_pod_version
-    pod 'OpenKuiklyIOSRender', kuikly_pod_version
+    pod kuikly_render_pod, kuikly_pod_version
   else
-    pod 'OpenKuiklyIOSRender', **kuikly_pod_options
+    pod kuikly_render_pod, **kuikly_pod_options
   end
 
   # A2UI iOS Render — dual-mode via `a2ui.useSource` (default source):
   # either local `:path` for in-repo dev or published CocoaPods trunk
   # version for artefact validation.
   if a2ui_pod_version
-    pod 'OpenKuiklyA2UIIOSRender', a2ui_pod_version
+    pod a2ui_render_pod, a2ui_pod_version
   else
-    pod 'OpenKuiklyA2UIIOSRender', **a2ui_pod_options
+    pod a2ui_render_pod, **a2ui_pod_options
   end
 
   target 'A2UIKuiklyPageTests' do

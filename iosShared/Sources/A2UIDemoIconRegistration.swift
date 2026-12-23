@@ -14,7 +14,11 @@
  */
 
 import Foundation
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
 
 /// Shared A2UI Icon registration used by every iosAppFor* target.
 ///

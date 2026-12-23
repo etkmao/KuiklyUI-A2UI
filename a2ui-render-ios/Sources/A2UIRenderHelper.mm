@@ -23,11 +23,25 @@
 //
 
 #import "A2UIRenderHelper.h"
+#if __has_include(<KuiklyIOSRender/KuiklyRenderLayerHandler.h>)
+#import <KuiklyIOSRender/KuiklyRenderLayerHandler.h>
+#import <KuiklyIOSRender/KuiklyRenderThreadManager.h>
+#import <KuiklyIOSRender/KRMemoryCacheModule.h>
+#import <KuiklyIOSRender/NSObject+KR.h>
+#import <KuiklyIOSRender/KuiklyRenderModuleExportProtocol.h>
+#elif __has_include(<OpenKuiklyIOSRender/KuiklyRenderLayerHandler.h>)
+#import <OpenKuiklyIOSRender/KuiklyRenderLayerHandler.h>
+#import <OpenKuiklyIOSRender/KuiklyRenderThreadManager.h>
+#import <OpenKuiklyIOSRender/KRMemoryCacheModule.h>
+#import <OpenKuiklyIOSRender/NSObject+KR.h>
+#import <OpenKuiklyIOSRender/KuiklyRenderModuleExportProtocol.h>
+#else
 #import "KuiklyRenderLayerHandler.h"
 #import "KuiklyRenderThreadManager.h"
 #import "KRMemoryCacheModule.h"
 #import "NSObject+KR.h"
 #import "KuiklyRenderModuleExportProtocol.h"
+#endif
 #import <objc/runtime.h>
 
 /// Shared KRMemoryCacheModule instance for all A2UISurfaceView instances.

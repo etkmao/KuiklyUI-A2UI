@@ -14,7 +14,11 @@
  */
 
 import UIKit
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
 import WebKit
 
 /// Custom Component Demo View Controller.

@@ -14,7 +14,11 @@
  */
 
 import UIKit
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
 
 /// Component Test View Controller.
 /// Renders A2UI 1.0 test-case JSON files under the selected `Resources/v1_0/` directory.

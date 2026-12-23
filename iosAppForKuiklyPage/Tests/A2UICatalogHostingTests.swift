@@ -1,6 +1,14 @@
 import XCTest
+#if canImport(KuiklyA2UIIOSRender)
+import KuiklyA2UIIOSRender
+#else
 import OpenKuiklyA2UIIOSRender
+#endif
+#if canImport(KuiklyIOSRender)
+import KuiklyIOSRender
+#else
 import OpenKuiklyIOSRender
+#endif
 
 final class A2UICatalogHostingTests: XCTestCase, KuiklyRenderViewControllerBaseDelegatorDelegate {
     private let catalogID = "demo_custom_catalog_v1_0.json"

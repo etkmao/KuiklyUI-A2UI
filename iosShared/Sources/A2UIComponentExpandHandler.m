@@ -15,7 +15,13 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
+#if __has_include(<KuiklyIOSRender/KuiklyRenderBridge.h>)
+#import <KuiklyIOSRender/KuiklyRenderBridge.h>
+#elif __has_include(<OpenKuiklyIOSRender/KuiklyRenderBridge.h>)
+#import <OpenKuiklyIOSRender/KuiklyRenderBridge.h>
+#else
 #import "KuiklyRenderBridge.h"
+#endif
 
 /**
  * @brief A2UI Demo App component expand handler.
