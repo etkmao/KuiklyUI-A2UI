@@ -406,6 +406,15 @@ class A2UISurfaceView @JvmOverloads constructor(
     /** Pending UI tasks collected from Kotlin→Native render commands */
     private val pendingUITasks = mutableListOf<() -> Unit>()
 
+    /** Tags inserted in the current UI batch; animated after the batch flushes. */
+    private val pendingEnterAnimationTags = linkedSetOf<Int>()
+
+    /** Enter-animation tuning for progressive rendering (P0). */
+    private val enterAnimationDurationMs = 160L
+    private val enterAnimationStaggerStepMs = 12L
+    private val enterAnimationMaxStaggerMs = 120L
+    private val enterAnimationTranslateDp = 6f
+
     /** Listener for surface events (action callbacks, etc.) */
     private var surfaceListener: A2UISurfaceViewListener? = null
 
@@ -909,6 +918,9 @@ class A2UISurfaceView @JvmOverloads constructor(
                         if (parentTag == 0 && rootViewTag == -1) {
                             rootViewTag = childTag
                         }
+                        synchronized(pendingUITasks) {
+                            pendingEnterAnimationTags.add(childTag)
+                        }
                         postToMainThread { handler.insertSubRenderView(effectiveParentTag, childTag, index) }
                     }
                     A2UINativeMethod.SET_PROP -> {
@@ -1161,15 +1173,19 @@ class A2UISurfaceView @JvmOverloads constructor(
      */
     private fun flushUITasks() {
         val tasks: List<() -> Unit>
+        val enterTags: List<Int>
         synchronized(pendingUITasks) {
             if (pendingUITasks.isEmpty()) return
             tasks = pendingUITasks.toList()
+            enterTags = pendingEnterAnimationTags.toList()
             pendingUITasks.clear()
+            pendingEnterAnimationTags.clear()
         }
         mainHandler.post {
             for (task in tasks) {
                 task()
             }
+            animateInsertedViews(enterTags)
         }
     }
 
@@ -1179,6 +1195,31 @@ class A2UISurfaceView @JvmOverloads constructor(
     private fun postToMainThread(task: () -> Unit) {
         synchronized(pendingUITasks) {
             pendingUITasks.add(task)
+        }
+    }
+
+    private fun animateInsertedViews(tags: List<Int>) {
+        if (tags.isEmpty()) return
+        val offsetPx = enterAnimationTranslateDp * resources.displayMetrics.density
+        val handler = renderLayerHandler ?: return
+
+        tags.forEachIndexed { index, tag ->
+            val view = handler.getView(tag) ?: return@forEachIndexed
+            if (view.parent !is ViewGroup) return@forEachIndexed
+
+            val targetAlpha = view.alpha
+            if (targetAlpha <= 0f) return@forEachIndexed
+
+            val delay = kotlin.math.min(index.toLong() * enterAnimationStaggerStepMs, enterAnimationMaxStaggerMs)
+            view.animate().cancel()
+            view.alpha = 0f
+            view.translationY = offsetPx
+            view.animate()
+                .alpha(targetAlpha)
+                .translationY(0f)
+                .setStartDelay(delay)
+                .setDuration(enterAnimationDurationMs)
+                .start()
         }
     }
 
